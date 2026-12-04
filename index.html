@@ -10,15 +10,26 @@
     href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Pinyon+Script&display=swap"
     rel="stylesheet"
   />
-  <script type="module" crossorigin src="./assets/index-D1mtXNZM.js"></script>
+  <script type="module" crossorigin src="./assets/index-DNQ55NTL.js"></script>
   <link rel="modulepreload" crossorigin href="./assets/gsap-DdEiTQuA.js">
-  <link rel="modulepreload" crossorigin href="./assets/three-xrBKjxu9.js">
-  <link rel="stylesheet" crossorigin href="./assets/index-_siBNB_p.css">
+  <link rel="modulepreload" crossorigin href="./assets/three-C3yWPbdS.js">
+  <link rel="stylesheet" crossorigin href="./assets/index-DVmcxoyX.css">
 </head>
 <body>
   <div id="app" class="app-shell">
     <main id="scene-container" class="scene-container" aria-label="Watch Town 3D pearlescent night street">
       <canvas id="scene-canvas" class="scene-canvas"></canvas>
+
+      <!-- 2.5D Painterly Lofi Study Overlay with live 3D town visible through transparent cutout window -->
+      <div id="lofi-stage" class="lofi-stage" aria-hidden="true" hidden>
+        <div class="lofi-room-wrap">
+          <img class="lofi-room-img" alt="" decoding="async" />
+          <div class="lofi-progress-aura"></div>
+          <canvas class="lofi-fx-canvas"></canvas>
+          <div class="lofi-sleep-veil"></div>
+          <div class="lofi-toast" role="status" aria-live="off"></div>
+        </div>
+      </div>
 
       <!-- Ultra-fast subtle cross-fade veil for silky theme transitions -->
       <div id="theme-veil" class="theme-veil" aria-hidden="true"></div>
@@ -97,10 +108,10 @@
         <button type="button" class="theme-pill theme-pill-wide" data-theme-pick="stormwind" aria-pressed="false">Jaina Stormwind</button>
       </div>
 
-      <!-- Sub-toggle shown when Jaina Stormwind theme is active: Lofi Study vs Stormwind Town -->
-      <div id="stormwind-subtoggle" class="stormwind-subtoggle" role="group" aria-label="Jaina Stormwind view mode" hidden>
-        <button type="button" class="subtoggle-btn is-active" data-sw-view="lofi" aria-pressed="true">Lofi Study</button>
-        <button type="button" class="subtoggle-btn" data-sw-view="town" aria-pressed="false">Stormwind Town</button>
+      <!-- Universal sticky view toggle across all 7 worlds: Lofi Study vs 3D Town -->
+      <div id="view-mode-toggle" class="view-mode-toggle" role="group" aria-label="View mode">
+        <button type="button" class="subtoggle-btn is-active" data-view-mode="lofi" aria-pressed="true">Lofi Study</button>
+        <button type="button" class="subtoggle-btn" data-view-mode="town" aria-pressed="false">Town</button>
       </div>
 
       <nav class="panel-tabs" role="tablist" aria-label="Panel sections">
