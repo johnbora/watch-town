@@ -57,12 +57,17 @@ export function createPanel({ store, settings, callbacks = {} }) {
     });
   }
 
+  let activeTab = 'ledger';
+  let envDirty = false;
+
   themeBtns.forEach((btn) => {
     btn.addEventListener('click', () => {
       const nextTheme = btn.dataset.themePick;
+      if (nextTheme === settings.get().theme) return;
       const theme = getTheme(nextTheme);
       const nextCamera = theme.defaultCamera || 'street';
       const nextFog = theme.defaultFog ?? 0.36;
+      syncThemeUI(theme.id);
       settings.update({
         theme: theme.id,
         weather: theme.defaultWeather,
@@ -70,8 +75,12 @@ export function createPanel({ store, settings, callbacks = {} }) {
         cameraPreset: nextCamera,
         fog: nextFog,
       });
-      syncThemeUI(theme.id);
-      renderEnvironment();
+      // Avoid rebuilding hidden Environment tab DOM synchronously during theme switch!
+      if (activeTab === 'env') {
+        requestAnimationFrame(() => renderEnvironment());
+      } else {
+        envDirty = true;
+      }
       announce(`Switched to ${theme.label} theme`);
       try {
         const url = new URL(window.location.href);
@@ -85,7 +94,6 @@ export function createPanel({ store, settings, callbacks = {} }) {
 
   syncThemeUI(settings.get().theme);
 
-  let activeTab = 'ledger';
   let collapsed = false;
   let formMode = null;
   let confirmRemoveId = null;
@@ -114,6 +122,10 @@ export function createPanel({ store, settings, callbacks = {} }) {
       });
       ledgerContainer.hidden = activeTab !== 'ledger';
       envContainer.hidden = activeTab !== 'env';
+      if (activeTab === 'env' && envDirty) {
+        envDirty = false;
+        renderEnvironment();
+      }
     });
   });
 

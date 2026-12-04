@@ -348,17 +348,17 @@ function buildBartholomew3D(shadowTex) {
   const mantletMat = new THREE.MeshPhysicalMaterial({ color: 0x153166, roughness: 0.45, sheen: 0.9, side: THREE.DoubleSide });
   // Flowing Neuvillette royal-blue scalloped shoulder mantlet
   const mantlet = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.16, 0.34, 0.34, 16, 1, true, Math.PI * 0.18, Math.PI * 1.64),
+    new THREE.CylinderGeometry(0.16, 0.34, 0.34, 24, 1, true, Math.PI * 0.18, Math.PI * 1.64),
     mantletMat
   );
   mantlet.position.set(0, 1.07, -0.02);
   // Glowing Hydro-cyan trim along mantlet hem
-  const hydroTrim = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.012, 8, 20, Math.PI * 1.5), hydroCyanMat);
+  const hydroTrim = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.012, 8, 24, Math.PI * 1.5), hydroCyanMat);
   hydroTrim.rotation.x = Math.PI / 2;
   hydroTrim.rotation.z = Math.PI * 0.75;
   hydroTrim.position.set(0, 0.91, -0.02);
   // Crisp white ruffled jabot + Arlecchino crimson-diamond jewel at collar
-  const jabot = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.18, 10), matCollar);
+  const jabot = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.18, 14), matCollar);
   jabot.rotation.x = Math.PI;
   jabot.position.set(0, 1.11, 0.15);
   const crimsonGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.032, 0), arleCrimsonMat);
@@ -373,6 +373,26 @@ function buildBartholomew3D(shadowTex) {
   fontaineRegalia.add(mantlet, hydroTrim, jabot, crimsonGem);
   fontaineRegalia.visible = false;
   body.add(fontaineRegalia);
+
+  // 5) Stardew Valley Farmer Suspenders & Red Kerchief!
+  const stardewFarmer = new THREE.Group();
+  const denimMat = new THREE.MeshStandardMaterial({ color: 0x355887, roughness: 0.72 });
+  const kerchiefMat = new THREE.MeshStandardMaterial({ color: 0xc93a32, roughness: 0.65 });
+  for (const sx of [-0.078, 0.078]) {
+    const strap = new THREE.Mesh(new RoundedBoxGeometry(0.036, 0.34, 0.025, 2, 0.008), denimMat);
+    strap.position.set(sx, 0.98, 0.16);
+    const buckle = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.014, 10), matBrass);
+    buckle.rotation.x = Math.PI / 2;
+    buckle.position.set(sx, 0.87, 0.175);
+    stardewFarmer.add(strap, buckle);
+  }
+  const kerchief = new THREE.Mesh(new THREE.ConeGeometry(0.095, 0.16, 4), kerchiefMat);
+  kerchief.rotation.x = Math.PI;
+  kerchief.rotation.y = Math.PI / 4;
+  kerchief.position.set(0, 1.13, 0.145);
+  stardewFarmer.add(kerchief);
+  stardewFarmer.visible = false;
+  body.add(stardewFarmer);
 
   // ---- Articulated Arms (Shoulder -> Upper Arm -> Elbow -> Forearm -> Cuff -> Hand) ----
   const leftArmPivot = new THREE.Group();
@@ -522,8 +542,20 @@ function buildBartholomew3D(shadowTex) {
   hollyGroup.add(leaf1, leaf2, berry1, berry2);
   hollyGroup.visible = false;
 
-  hatPivot.add(bowlerDome, topHatCrown, hatBand, hatBrim, hollyGroup);
+  // Wide woven golden straw brim for Stardew Farmer!
+  const strawBrim = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.34, 0.022, 28), matHat);
+  strawBrim.position.y = 0.002;
+  strawBrim.visible = false;
+
+  hatPivot.add(bowlerDome, topHatCrown, hatBand, hatBrim, strawBrim, hollyGroup);
   head.add(hatPivot);
+
+  // Enable clean soft shadow casting across Bartholomew's meshes
+  root.traverse((obj) => {
+    if (obj.isMesh && obj !== shadow) {
+      obj.castShadow = true;
+    }
+  });
 
   return {
     root,
@@ -542,9 +574,12 @@ function buildBartholomew3D(shadowTex) {
       halloweenCape,
       sakuraPin,
       fontaineRegalia,
+      stardewFarmer,
+      strawBrim,
       caneHydroGem,
       bowlerDome,
       topHatCrown,
+      hatBrim,
       hollyGroup,
     },
   };
@@ -631,7 +666,23 @@ function buildFriends3D(shadowTex, acetateSheenTex) {
     pu.position.set(ex, 0.45, 0.22);
     dripBody.add(sc, pu);
   }
-  dripBody.add(dropMesh, dropCore);
+  // Junimo forest-spirit sprout stem + tiny leaf on top of Drip for Stardew mode!
+  const junimoSprout = new THREE.Group();
+  const stemMesh = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.012, 0.014, 0.14, 8),
+    new THREE.MeshStandardMaterial({ color: 0x3b7a2c, roughness: 0.6 })
+  );
+  stemMesh.position.set(0, 0.88, 0);
+  const sproutLeaf = new THREE.Mesh(
+    new THREE.SphereGeometry(0.055, 10, 8),
+    new THREE.MeshStandardMaterial({ color: 0x7be05c, roughness: 0.45 })
+  );
+  sproutLeaf.scale.set(1.4, 0.45, 0.8);
+  sproutLeaf.position.set(0.06, 0.94, 0);
+  sproutLeaf.rotation.z = 0.35;
+  junimoSprout.add(stemMesh, sproutLeaf);
+  junimoSprout.visible = false;
+  dripBody.add(dropMesh, dropCore, junimoSprout);
 
   // 2. Reel: Realistic Dual-Flange Machined 35mm Cinema Film Reel with Wound Celluloid Spool
   const reelBody = new THREE.Group();
@@ -723,16 +774,24 @@ function buildFriends3D(shadowTex, acetateSheenTex) {
   lowerLid.rotation.x = 0.65;
   watcherBody.add(eyeOrb, irisMesh, corneaLens, upperLid, lowerLid);
 
+  const friendsObj = {
+    drip: wrapFriend('drip', dripBody, 0.8),
+    reel: wrapFriend('reel', reelBody, 0.77),
+    ticket: wrapFriend('ticket', ticketBody, 0.75),
+    watcher: wrapFriend('watcher', watcherBody, 0.73),
+  };
+  for (const f of Object.values(friendsObj)) {
+    f.body.traverse((obj) => {
+      if (obj.isMesh) obj.castShadow = true;
+    });
+  }
+
   return {
-    friends: {
-      drip: wrapFriend('drip', dripBody, 0.8),
-      reel: wrapFriend('reel', reelBody, 0.77),
-      ticket: wrapFriend('ticket', ticketBody, 0.75),
-      watcher: wrapFriend('watcher', watcherBody, 0.73),
-    },
+    friends: friendsObj,
     handles: {
       dripOuterMat,
       dripCoreMat,
+      junimoSprout,
       reelMetalMat,
       ticketPrintMat,
       irisMat,
@@ -1049,6 +1108,10 @@ export function createCharacters(scene, camera) {
     barth.rightArmPivot.rotation.set(0, 0, 0);
   }
 
+  // Texture caches so switching themes NEVER allocates canvases or triggers shader recompiles!
+  const ticketTexCache = new Map();
+  const irisTexCache = new Map();
+
   function setTheme(themeId) {
     const theme = getTheme(themeId);
     const ch = theme.character;
@@ -1068,22 +1131,28 @@ export function createCharacters(scene, camera) {
     w.halloweenCape.visible = theme.id === 'halloween';
     w.topHatCrown.visible = theme.id === 'halloween';
     w.bowlerDome.visible = theme.id !== 'halloween';
+    w.hatBrim.visible = theme.id !== 'stardew';
+    w.strawBrim.visible = theme.id === 'stardew';
     w.sakuraPin.visible = theme.id === 'sakura';
     w.fontaineRegalia.visible = theme.id === 'fontaine';
     w.caneHydroGem.visible = theme.id === 'fontaine';
+    w.stardewFarmer.visible = theme.id === 'stardew';
 
-    // Update friends' themed finishes
+    // Update friends' themed finishes using cached textures (zero needsUpdate recompile!)
     friendHandles.dripOuterMat.color.setHex(ch.dripColor);
     friendHandles.dripCoreMat.color.setHex(ch.dripColor);
+    friendHandles.junimoSprout.visible = theme.id === 'stardew';
     friendHandles.reelMetalMat.color.setHex(ch.reelColor);
 
-    if (friendHandles.ticketPrintMat.map) friendHandles.ticketPrintMat.map.dispose();
-    friendHandles.ticketPrintMat.map = createTicketPrintTexture(theme);
-    friendHandles.ticketPrintMat.needsUpdate = true;
+    if (!ticketTexCache.has(theme.id)) {
+      ticketTexCache.set(theme.id, createTicketPrintTexture(theme));
+    }
+    friendHandles.ticketPrintMat.map = ticketTexCache.get(theme.id);
 
-    if (friendHandles.irisMat.map) friendHandles.irisMat.map.dispose();
-    friendHandles.irisMat.map = createIrisTexture(ch.watcherIris);
-    friendHandles.irisMat.needsUpdate = true;
+    if (!irisTexCache.has(theme.id)) {
+      irisTexCache.set(theme.id, createIrisTexture(ch.watcherIris));
+    }
+    friendHandles.irisMat.map = irisTexCache.get(theme.id);
   }
 
   function update(sel, day, { animate = true, lastAction = null, celebrating = false } = {}) {

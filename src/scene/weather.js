@@ -48,14 +48,24 @@ export function createWeather(scene, town) {
   group.name = 'PearlescentSkyAndWeather';
   scene.add(group);
 
-  // Nocturnal Pearlescent Lighting Rig
-  const ambientLight = new THREE.AmbientLight(0x3a4360, 0.55);
-  const hemiLight = new THREE.HemisphereLight(0x9fb5d6, 0x161426, 0.65);
-  const moonLight = new THREE.DirectionalLight(0xeef2ff, 0.85);
-  moonLight.position.set(-8, 16, -12);
-  // Subtle cool-rose fill from across the street so front architectural bevels catch pearl sheen
-  const fillLight = new THREE.DirectionalLight(0xe8c9db, 0.38);
-  fillLight.position.set(10, 6, 16);
+  // Nocturnal Pearlescent & Architectural Soft-Shadow Lighting Rig
+  const ambientLight = new THREE.AmbientLight(0x465270, 0.62);
+  const hemiLight = new THREE.HemisphereLight(0xb2c8e8, 0x1e2030, 0.72);
+  const moonLight = new THREE.DirectionalLight(0xf6f8ff, 1.05);
+  moonLight.position.set(-14, 22, 14);
+  moonLight.castShadow = true;
+  moonLight.shadow.mapSize.set(1024, 1024);
+  moonLight.shadow.camera.near = 2;
+  moonLight.shadow.camera.far = 65;
+  moonLight.shadow.camera.left = -24;
+  moonLight.shadow.camera.right = 20;
+  moonLight.shadow.camera.top = 18;
+  moonLight.shadow.camera.bottom = -18;
+  moonLight.shadow.bias = -0.0006;
+  moonLight.shadow.normalBias = 0.03;
+  // Subtle cool-rose fill from opposite side so beveled architectural edges stay razor clear
+  const fillLight = new THREE.DirectionalLight(0xe8d0de, 0.42);
+  fillLight.position.set(14, 8, 14);
   scene.add(ambientLight, hemiLight, moonLight, fillLight);
 
   // Custom GLSL Iridescent Nocturnal Sky Dome (with gentle opalescent aurora band)
@@ -286,7 +296,8 @@ export function createWeather(scene, town) {
     const mz = -34;
     moonGroup.position.set(mx, my, mz);
     moonGroup.lookAt(0, 3, 10);
-    moonLight.position.set(mx * 0.45, my * 0.85, mz * 0.35);
+    // Keep soft shadow key light consistently front-left elevated so architectural facades cast clean, soft relief shadows
+    moonLight.position.set(-12 + (t - 0.5) * 14, 20 + Math.sin(arcAngle) * 4, 15);
 
     const midnightFactor = 1 - Math.abs(t - 0.5) * 2;
     starMat.opacity = 0.25 + midnightFactor * 0.7;

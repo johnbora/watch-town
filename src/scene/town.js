@@ -624,6 +624,361 @@ function buildFontaineProps(tx, fz, matBrass) {
   };
 }
 
+/**
+ * Stardew Valley Inspired — Pelican Valley Farm & Town (High-Fidelity Vector-Clean 3D)
+ * Features:
+ *  - Pitched cedar gable roofs, golden 5-pointed Junimo Star crest, classic red barn X-doors & tall Farm Silo
+ *  - 90-degree corner Wooden Windmill with smoothly spinning 4-blade canvas sails
+ *  - Lush foreground farm plots enclosed by split-rail fences: tilled soil rows, golden pumpkins,
+ *    glowing Starfruit, wheat stalks, crimson berry bushes, Scarecrow, oak Shipping Bin, & Stone Well
+ *  - Cobblestone garden stepping path & gently drifting evening golden Fireflies
+ */
+function buildStardewProps(tx, fz, matBrass) {
+  const grp = new THREE.Group();
+  grp.name = 'StardewValleyProps';
+  grp.visible = false;
+
+  // Crisp, clean architectural matte-satin Stardew materials (almost vector-like clarity!)
+  const cedarRoofMat = new THREE.MeshStandardMaterial({ color: 0x6b3f2b, roughness: 0.72, metalness: 0.04 });
+  const honeyWoodMat = new THREE.MeshStandardMaterial({ color: 0xc98c4c, roughness: 0.66, metalness: 0.02 });
+  const darkTimberMat = new THREE.MeshStandardMaterial({ color: 0x4d3020, roughness: 0.78 });
+  const ivoryTrimMat = new THREE.MeshStandardMaterial({ color: 0xf7efe0, roughness: 0.52 });
+  const barnRedMat = new THREE.MeshStandardMaterial({ color: 0xa6352c, roughness: 0.68 });
+  const stoneMat = new THREE.MeshStandardMaterial({ color: 0x9e9a92, roughness: 0.78 });
+  const copperRoofMat = new THREE.MeshPhysicalMaterial({ color: 0x458074, roughness: 0.36, metalness: 0.35, clearcoat: 0.35 });
+  const soilMat = new THREE.MeshStandardMaterial({ color: 0x4f3322, roughness: 0.92 });
+  const leafMat = new THREE.MeshStandardMaterial({ color: 0x498a3c, roughness: 0.58 });
+  const brightLeafMat = new THREE.MeshStandardMaterial({ color: 0x6cb84d, roughness: 0.52 });
+  const pumpkinMat = new THREE.MeshPhysicalMaterial({ color: 0xe88024, roughness: 0.38, clearcoat: 0.35 });
+  const wheatMat = new THREE.MeshStandardMaterial({ color: 0xf0c24c, roughness: 0.55 });
+  const berryMat = new THREE.MeshPhysicalMaterial({ color: 0xd92b3a, roughness: 0.25, clearcoat: 0.7 });
+  const starfruitMat = new THREE.MeshStandardMaterial({
+    color: 0xffd24c,
+    emissive: 0x8f6212,
+    emissiveIntensity: 0.45,
+    roughness: 0.28,
+  });
+  const canvasSailMat = new THREE.MeshStandardMaterial({ color: 0xfaf3e3, roughness: 0.68, side: THREE.DoubleSide });
+  const meadowPatchMat = new THREE.MeshStandardMaterial({ color: 0x4f7d3f, roughness: 0.9 });
+
+  // Helper: 5-pointed star ExtrudeGeometry for Junimo Star crest & Starfruit!
+  function makeStarGeometry(outerR, innerR, depth) {
+    const shape = new THREE.Shape();
+    for (let i = 0; i < 10; i++) {
+      const r = i % 2 === 0 ? outerR : innerR;
+      const a = (i / 10) * Math.PI * 2 - Math.PI / 2;
+      const x = Math.cos(a) * r;
+      const y = -Math.sin(a) * r;
+      if (i === 0) shape.moveTo(x, y);
+      else shape.lineTo(x, y);
+    }
+    shape.closePath();
+    return new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelSize: 0.025, bevelThickness: 0.025, bevelSegments: 2 });
+  }
+
+  // 1. Pelican Community Center Gable Roof + Golden Junimo Star Crest atop Theater!
+  const gableGeo = new THREE.ConeGeometry(6.6, 2.8, 4);
+  const theaterRoof = new THREE.Mesh(gableGeo, cedarRoofMat);
+  theaterRoof.rotation.y = Math.PI / 4;
+  theaterRoof.scale.set(1.08, 1.0, 0.86);
+  theaterRoof.position.set(tx, 8.45, fz - 3.5);
+  grp.add(theaterRoof);
+
+  // Golden 5-pointed Junimo Star emblem above parapet clock
+  const starCrest = new THREE.Mesh(makeStarGeometry(0.62, 0.27, 0.14), starfruitMat);
+  starCrest.position.set(tx, 9.85, fz - 0.18);
+  grp.add(starCrest);
+
+  // 2. Classic Red Stardew Barn (Left Building Facade X-Brace Doors + Gable Roof) & Tall Farm Silo!
+  const barnRoof = new THREE.Mesh(new THREE.ConeGeometry(4.2, 2.2, 4), barnRedMat);
+  barnRoof.rotation.y = Math.PI / 4;
+  barnRoof.scale.set(0.95, 1.0, 1.08);
+  barnRoof.position.set(-5.0, 5.65, fz - 2.95);
+  grp.add(barnRoof);
+
+  // Crisp ivory X-brace barn double-door frame on left building front
+  const bDoorFrame = new THREE.Mesh(new RoundedBoxGeometry(2.2, 2.1, 0.12, 2, 0.02), ivoryTrimMat);
+  bDoorFrame.position.set(-5.0, 1.25, fz + 0.04);
+  const bDoorFill = new THREE.Mesh(new THREE.BoxGeometry(1.96, 1.88, 0.13), barnRedMat);
+  bDoorFill.position.set(-5.0, 1.25, fz + 0.05);
+  const diag1 = new THREE.Mesh(new THREE.BoxGeometry(0.11, 2.45, 0.15), ivoryTrimMat);
+  diag1.position.set(-5.0, 1.25, fz + 0.06);
+  diag1.rotation.z = 0.78;
+  const diag2 = diag1.clone();
+  diag2.rotation.z = -0.78;
+  grp.add(bDoorFrame, bDoorFill, diag1, diag2);
+
+  // Tall Stone & Copper Farm Silo beside the Barn
+  const siloX = -8.2;
+  const siloZ = -1.65;
+  const siloBody = new THREE.Mesh(new THREE.CylinderGeometry(1.18, 1.25, 6.2, 24), stoneMat);
+  siloBody.position.set(siloX, 3.3, siloZ);
+  for (const ry of [1.4, 3.1, 4.8, 6.1]) {
+    const band = new THREE.Mesh(new THREE.TorusGeometry(1.23, 0.055, 8, 24), darkTimberMat);
+    band.rotation.x = Math.PI / 2;
+    band.position.set(siloX, ry, siloZ);
+    grp.add(band);
+  }
+  const siloCap = new THREE.Mesh(new THREE.ConeGeometry(1.38, 1.75, 24), copperRoofMat);
+  siloCap.position.set(siloX, 7.25, siloZ);
+  const siloFinial = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 10), matBrass);
+  siloFinial.position.set(siloX, 8.2, siloZ);
+  grp.add(siloBody, siloCap, siloFinial);
+
+  // 3. Spinning 4-Blade Wooden Windmill at the 90° Corner (x = +10.2, z = +1.8)!
+  const millX = 10.2;
+  const millZ = 2.0;
+  const millBase = new THREE.Mesh(new THREE.CylinderGeometry(1.65, 2.35, 6.6, 8), ivoryTrimMat);
+  millBase.position.set(millX, 3.5, millZ);
+  const millDeck = new THREE.Mesh(new THREE.CylinderGeometry(2.15, 2.15, 0.18, 8), honeyWoodMat);
+  millDeck.position.set(millX, 3.6, millZ);
+  const millRoof = new THREE.Mesh(new THREE.ConeGeometry(2.1, 2.2, 8), cedarRoofMat);
+  millRoof.position.set(millX, 7.85, millZ);
+  const millDoor = new THREE.Mesh(new RoundedBoxGeometry(0.95, 1.7, 0.16, 2, 0.03), darkTimberMat);
+  millDoor.position.set(millX - 2.1, 1.05, millZ);
+  millDoor.rotation.y = Math.PI / 2;
+  grp.add(millBase, millDeck, millRoof, millDoor);
+
+  // Rotating 4-Blade Timber & Linen-Canvas Windmill Sails (facing -X toward the isometric camera!)
+  const rotorPivot = new THREE.Group();
+  rotorPivot.position.set(millX - 1.85, 6.0, millZ);
+  rotorPivot.rotation.y = -Math.PI / 2;
+  const rotorHub = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.36, 14), darkTimberMat);
+  rotorHub.rotation.x = Math.PI / 2;
+  rotorPivot.add(rotorHub);
+
+  for (let i = 0; i < 4; i++) {
+    const arm = new THREE.Group();
+    arm.rotation.z = (i / 4) * Math.PI * 2;
+    const spar = new THREE.Mesh(new RoundedBoxGeometry(0.12, 3.3, 0.1, 1, 0.02), darkTimberMat);
+    spar.position.set(0, 1.65, 0);
+    const sail = new THREE.Mesh(new RoundedBoxGeometry(0.76, 2.45, 0.03, 1, 0.01), canvasSailMat);
+    sail.position.set(0.42, 1.95, 0.02);
+    // Crisp timber lattice ribs on sail
+    for (const sy of [1.0, 1.6, 2.2, 2.8]) {
+      const rib = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.045, 0.055), honeyWoodMat);
+      rib.position.set(0.42, sy, 0.03);
+      arm.add(rib);
+    }
+    arm.add(spar, sail);
+    rotorPivot.add(arm);
+  }
+  grp.add(rotorPivot);
+
+  // 4. Foreground Farm Meadow, Raised Crop Beds, Split-Rail Fences, Crops, Scarecrow, Shipping Bin & Well!
+  // Warm green meadow lawn overlay sitting cleanly over the dark street (beneath acetate sheen)
+  const meadowBase = new THREE.Mesh(new THREE.PlaneGeometry(46, 20), meadowPatchMat);
+  meadowBase.rotation.x = -Math.PI / 2;
+  meadowBase.position.set(-1, 0.015, 8.6);
+  meadowBase.receiveShadow = true;
+  grp.add(meadowBase);
+
+  // Country cobblestone garden stepping path leading from theater doors across the farm!
+  const stepStoneMat = new THREE.MeshStandardMaterial({ color: 0xcab99e, roughness: 0.78 });
+  for (let sz = 0.8; sz <= 13.5; sz += 1.45) {
+    const stone = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.74, 0.06, 8), stepStoneMat);
+    stone.scale.set(1.15, 1, 0.85);
+    stone.position.set(tx - 0.1 + Math.sin(sz * 0.5) * 0.25, 0.04, sz);
+    stone.receiveShadow = true;
+    grp.add(stone);
+  }
+
+  // Helper: Split-rail wooden fence segment between (x0,z0) and (x1,z1)
+  function addFenceSegment(x0, z0, x1, z1) {
+    const dx = x1 - x0;
+    const dz = z1 - z0;
+    const len = Math.hypot(dx, dz);
+    const angle = Math.atan2(dx, dz);
+    const posts = Math.max(2, Math.round(len / 1.8) + 1);
+    for (let i = 0; i < posts; i++) {
+      const t = i / (posts - 1);
+      const post = new THREE.Mesh(new RoundedBoxGeometry(0.14, 0.82, 0.14, 1, 0.02), honeyWoodMat);
+      post.position.set(x0 + dx * t, 0.41, z0 + dz * t);
+      grp.add(post);
+    }
+    for (const ry of [0.3, 0.62]) {
+      const rail = new THREE.Mesh(new RoundedBoxGeometry(0.08, 0.1, len, 1, 0.015), honeyWoodMat);
+      rail.position.set((x0 + x1) / 2, ry, (z0 + z1) / 2);
+      rail.rotation.y = angle;
+      grp.add(rail);
+    }
+  }
+
+  // Left Farm Crop Plot (x = -5.6, z = 5.8, size 6.2 x 4.4)
+  const plotL = new THREE.Mesh(new RoundedBoxGeometry(6.2, 0.14, 4.4, 2, 0.03), soilMat);
+  plotL.position.set(-5.6, 0.08, 5.8);
+  plotL.receiveShadow = true;
+  grp.add(plotL);
+
+  // Fence framing Left Crop Plot (open on right toward path)
+  addFenceSegment(-9.1, 3.2, -2.0, 3.2);
+  addFenceSegment(-9.1, 3.2, -9.1, 8.5);
+  addFenceSegment(-9.1, 8.5, -2.0, 8.5);
+
+  // Plant neat rows of high-fidelity Stardew Pumpkins & Glowing Starfruit in Left Plot!
+  const starCropGeo = makeStarGeometry(0.22, 0.1, 0.12);
+  for (let r = 0; r < 3; r++) {
+    for (let c = 0; c < 5; c++) {
+      const cx = -7.9 + c * 1.15;
+      const cz = 4.5 + r * 1.3;
+      // Soil furrow ridge
+      const ridge = new THREE.Mesh(new RoundedBoxGeometry(0.95, 0.08, 0.55, 1, 0.02), soilMat);
+      ridge.position.set(cx, 0.16, cz);
+      grp.add(ridge);
+
+      if (r === 0) {
+        // Lush ribbed Stardew Pumpkins
+        const pump = new THREE.Mesh(new THREE.SphereGeometry(0.28, 16, 12), pumpkinMat);
+        pump.scale.set(1.12, 0.82, 1.12);
+        pump.position.set(cx, 0.38, cz);
+        const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), leafMat);
+        leaf.scale.set(1.3, 0.35, 1.1);
+        leaf.position.set(cx + 0.18, 0.24, cz + 0.14);
+        const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.045, 0.14, 6), darkTimberMat);
+        stem.position.set(cx, 0.62, cz);
+        grp.add(pump, leaf, stem);
+      } else if (r === 1) {
+        // Glowing Golden Stardew Starfruit!
+        const baseLeaf = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.1, 0.12, 8), brightLeafMat);
+        baseLeaf.position.set(cx, 0.25, cz);
+        const sf = new THREE.Mesh(starCropGeo, starfruitMat);
+        sf.position.set(cx, 0.52, cz - 0.06);
+        grp.add(baseLeaf, sf);
+      } else {
+        // Golden Wheat Sheaves
+        for (let k = -1; k <= 1; k++) {
+          const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.11, 0.68, 8), wheatMat);
+          stalk.position.set(cx + k * 0.18, 0.48, cz + (k % 2) * 0.1);
+          stalk.rotation.z = k * 0.12;
+          grp.add(stalk);
+        }
+      }
+    }
+  }
+
+  // Classic Stardew Scarecrow guarding the left crop plot!
+  const scX = -2.6;
+  const scZ = 3.8;
+  const scPost = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 1.55, 8), darkTimberMat);
+  scPost.position.set(scX, 0.78, scZ);
+  const scCross = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 1.05, 8), darkTimberMat);
+  scCross.rotation.z = Math.PI / 2;
+  scCross.position.set(scX, 1.18, scZ);
+  const scCoat = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.72, 10), barnRedMat);
+  scCoat.position.set(scX, 1.02, scZ);
+  const scHead = new THREE.Mesh(new THREE.SphereGeometry(0.2, 14, 12), ivoryTrimMat);
+  scHead.position.set(scX, 1.52, scZ);
+  const scHatBrim = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.38, 0.03, 18), wheatMat);
+  scHatBrim.position.set(scX, 1.66, scZ);
+  const scHatTop = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.28, 16), wheatMat);
+  scHatTop.position.set(scX, 1.81, scZ);
+  grp.add(scPost, scCross, scCoat, scHead, scHatBrim, scHatTop);
+
+  // Right Farm Berry & Herb Garden Plot (x = +6.4, z = 7.4) + Charming Stone Watering Well!
+  const plotR = new THREE.Mesh(new RoundedBoxGeometry(4.4, 0.14, 3.8, 2, 0.03), soilMat);
+  plotR.position.set(6.4, 0.08, 7.6);
+  plotR.receiveShadow = true;
+  grp.add(plotR);
+
+  for (let r = 0; r < 2; r++) {
+    for (let c = 0; c < 3; c++) {
+      const bx = 5.0 + c * 1.35;
+      const bz = 6.7 + r * 1.65;
+      const bush = new THREE.Mesh(new THREE.IcosahedronGeometry(0.4, 2), leafMat);
+      bush.scale.set(1.15, 0.85, 1.15);
+      bush.position.set(bx, 0.44, bz);
+      grp.add(bush);
+      for (let b = 0; b < 4; b++) {
+        const a = (b / 4) * Math.PI * 2 + r;
+        const berry = new THREE.Mesh(new THREE.SphereGeometry(0.068, 8, 8), berryMat);
+        berry.position.set(bx + Math.cos(a) * 0.34, 0.5 + (b % 2) * 0.12, bz + Math.sin(a) * 0.34);
+        grp.add(berry);
+      }
+    }
+  }
+
+  // Stone Watering Well (cleanly spaced clear of Windmill base)
+  const wx = 5.8;
+  const wz = 4.5;
+  const wellWall = new THREE.Mesh(new THREE.CylinderGeometry(0.86, 0.94, 0.85, 16), stoneMat);
+  wellWall.position.set(wx, 0.43, wz);
+  const wellWater = new THREE.Mesh(
+    new THREE.CircleGeometry(0.72, 16),
+    new THREE.MeshPhysicalMaterial({ color: 0x3b96c4, roughness: 0.08, clearcoat: 1.0 })
+  );
+  wellWater.rotation.x = -Math.PI / 2;
+  wellWater.position.set(wx, 0.72, wz);
+  for (const px of [-0.72, 0.72]) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.35, 8), darkTimberMat);
+    post.position.set(wx + px, 1.4, wz);
+    grp.add(post);
+  }
+  const wellRoof = new THREE.Mesh(new THREE.ConeGeometry(1.25, 0.9, 4), cedarRoofMat);
+  wellRoof.rotation.y = Math.PI / 4;
+  wellRoof.position.set(wx, 2.38, wz);
+  grp.add(wellWall, wellWater, wellRoof);
+
+  // Classic Stardew Oak Shipping Bin right beside the theater steps!
+  const binX = -0.35;
+  const binZ = -1.3;
+  const binBody = new THREE.Mesh(new RoundedBoxGeometry(1.05, 0.68, 0.65, 2, 0.03), honeyWoodMat);
+  binBody.position.set(binX, 0.54, binZ);
+  const binLid = new THREE.Mesh(new RoundedBoxGeometry(1.12, 0.12, 0.72, 2, 0.02), cedarRoofMat);
+  binLid.position.set(binX, 0.92, binZ);
+  for (const hx of [-0.32, 0.32]) {
+    const strap = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.68, 0.68), darkTimberMat);
+    strap.position.set(binX + hx, 0.54, binZ);
+    grp.add(strap);
+  }
+  grp.add(binBody, binLid);
+
+  // Softly Drifting Warm Golden Evening Fireflies over the Farm!
+  const FIREFLY_COUNT = 26;
+  const fireflyMesh = new THREE.InstancedMesh(
+    new THREE.SphereGeometry(0.055, 8, 6),
+    new THREE.MeshBasicMaterial({ color: 0xffe882, toneMapped: false }),
+    FIREFLY_COUNT
+  );
+  const fireflies = Array.from({ length: FIREFLY_COUNT }, (_, i) => ({
+    bx: -8.5 + ((i * 3.7) % 17.5),
+    by: 0.75 + ((i * 0.43) % 2.1),
+    bz: 2.2 + ((i * 2.3) % 8.2),
+    phase: i * 1.13,
+  }));
+  const ffDummy = new THREE.Object3D();
+  grp.add(fireflyMesh);
+
+  // Cast soft shadows cleanly from Stardew farm structures
+  grp.traverse((obj) => {
+    if (obj.isMesh && obj !== meadowBase && obj !== fireflyMesh) {
+      obj.castShadow = true;
+      obj.receiveShadow = true;
+    }
+  });
+
+  return {
+    group: grp,
+    animate(elapsed) {
+      if (!grp.visible) return;
+      rotorPivot.rotation.z = -elapsed * 0.52;
+      starCrest.rotation.y = Math.sin(elapsed * 1.1) * 0.25;
+      for (let i = 0; i < FIREFLY_COUNT; i++) {
+        const f = fireflies[i];
+        ffDummy.position.set(
+          f.bx + Math.sin(elapsed * 0.9 + f.phase) * 0.45,
+          f.by + Math.sin(elapsed * 1.6 + f.phase * 1.7) * 0.28,
+          f.bz + Math.cos(elapsed * 0.8 + f.phase) * 0.45
+        );
+        const pulse = 0.55 + 0.45 * Math.sin(elapsed * 3.2 + f.phase);
+        ffDummy.scale.setScalar(pulse);
+        ffDummy.updateMatrix();
+        fireflyMesh.setMatrixAt(i, ffDummy.matrix);
+      }
+      fireflyMesh.instanceMatrix.needsUpdate = true;
+    },
+  };
+}
+
 export function createTown(scene) {
   const group = new THREE.Group();
   group.name = 'WatchTownWorld';
@@ -659,6 +1014,7 @@ export function createTown(scene) {
   const road = new THREE.Mesh(new THREE.PlaneGeometry(76, 30), roadMat);
   road.rotation.x = -Math.PI / 2;
   road.position.set(0, 0, 6.2);
+  road.receiveShadow = true;
   group.add(road);
 
   // Top layer: Transparent razor-glossy acetate/glass glaze hovering 0.025 units above pavement!
@@ -734,6 +1090,7 @@ export function createTown(scene) {
   const sidewalkMat = obsidianPearlMat(0x1f2638, { roughness: 0.62, clearcoat: 0.3, iridescence: 0.48 });
   const sidewalk = new THREE.Mesh(new RoundedBoxGeometry(48, 0.2, 2.52, 2, 0.03), sidewalkMat);
   sidewalk.position.set(0, 0.1, -1.46);
+  sidewalk.receiveShadow = true;
   group.add(sidewalk);
 
   // Subtle thin glossy glass-film glaze along sidewalk top
@@ -1095,7 +1452,14 @@ export function createTown(scene) {
   const halloweenProps = buildHalloweenProps(tx, fz);
   const sakuraProps = buildSakuraProps(tx, fz);
   const fontaineProps = buildFontaineProps(tx, fz, matBrass);
-  group.add(christmasProps, halloweenProps, sakuraProps, fontaineProps.group);
+  const stardewProps = buildStardewProps(tx, fz, matBrass);
+  group.add(christmasProps, halloweenProps, sakuraProps, fontaineProps.group, stardewProps.group);
+
+  // Enable clean architectural soft shadow casting on main buildings
+  [theaterBody, leftBldg, rightBldg, marqueeBox].forEach((m) => {
+    m.castShadow = true;
+    m.receiveShadow = true;
+  });
 
   // ---------- 5. Instanced Glowing Windows ----------
   const winCount = windowSpecs.length;
@@ -1167,6 +1531,10 @@ export function createTown(scene) {
     gsap.to(targetColor, { r: c.r, g: c.g, b: c.b, duration: dur, ease: 'power2.out' });
   }
 
+  // Pre-cache poster textures per accent hex so theme switching never allocates canvases or recompiles shaders!
+  const posterTexCache = new Map();
+  posterTexCache.set('#a8dfd9', posterMat.map);
+
   function setTheme(themeId, animate = true) {
     const theme = getTheme(themeId);
     const dur = animate ? 0.55 : 0;
@@ -1182,10 +1550,11 @@ export function createTown(scene) {
     tweenColor(roadMat.color, a.roadBase, dur);
     tweenColor(sidewalkMat.color, a.sidewalkBase, dur);
 
-    // Update poster matte print accent color
-    if (posterMat.map) posterMat.map.dispose();
-    posterMat.map = createPosterTexture(a.pavementAccent);
-    posterMat.needsUpdate = true;
+    // Swap cached poster texture without triggering material.needsUpdate shader recompile
+    if (!posterTexCache.has(a.pavementAccent)) {
+      posterTexCache.set(a.pavementAccent, createPosterTexture(a.pavementAccent));
+    }
+    posterMat.map = posterTexCache.get(a.pavementAccent);
 
     // Update window color palette and refresh
     colorOff.setHex(theme.windows.off);
@@ -1200,7 +1569,12 @@ export function createTown(scene) {
     halloweenProps.visible = theme.id === 'halloween';
     sakuraProps.visible = theme.id === 'sakura';
     fontaineProps.group.visible = theme.id === 'fontaine';
-    standardLaneLines.visible = theme.id !== 'fontaine';
+    stardewProps.group.visible = theme.id === 'stardew';
+    // Hide standard road lane dashes on Fontaine roundabout & Stardew farm meadow
+    standardLaneLines.visible = theme.id !== 'fontaine' && theme.id !== 'stardew';
+    // Keep glossy acetate glaze crisp on urban streets, soft on Stardew grass meadow
+    sheenRibbon.visible = theme.id !== 'stardew';
+    roadGlaze.visible = theme.id !== 'stardew';
   }
 
   setLitWindows(0, false);
@@ -1212,12 +1586,11 @@ export function createTown(scene) {
 
   function setWetRoad(wetness) {
     const w = Math.max(0, Math.min(1, wetness));
-    // Deepen the acetate-glass specular glaze over the matte pavement when raining!
+    // Uniform-only updates (NEVER set material.needsUpdate = true inside an animation loop!)
     roadGlazeMat.opacity = 0.24 + w * 0.22;
     sheenRibbonMat.opacity = 0.26 + w * 0.28;
     puddleMat.opacity = 0.72 + w * 0.26;
     roadMat.roughness = 0.84 - w * 0.22;
-    roadMat.needsUpdate = true;
   }
 
   return {
@@ -1243,8 +1616,16 @@ export function createTown(scene) {
     setLobbyGlow,
     setWetRoad,
     setTheme,
+    getThemeGroups: () => [
+      christmasProps,
+      halloweenProps,
+      sakuraProps,
+      fontaineProps.group,
+      stardewProps.group,
+    ],
     tick(elapsed) {
       fontaineProps.animate(elapsed);
+      stardewProps.animate(elapsed);
     },
   };
 }

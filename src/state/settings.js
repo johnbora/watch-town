@@ -10,7 +10,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   lampWarmth: 2950,
   lampMode: 'video',
   bulbSpeed: 1.0,
-  bloom: 0.56,
+  bloom: 0.38,
   pearlSheen: 1.0,
   weather: 'clear',
   weatherIntensity: 0.55,

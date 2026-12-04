@@ -20,6 +20,7 @@ const settings = createSettings();
 
 const canvas = document.getElementById('scene-canvas');
 const fallbackEl = document.getElementById('webgl-fallback');
+const themeVeilEl = document.getElementById('theme-veil');
 const engine = createRenderer(canvas);
 
 let town = null;
@@ -74,6 +75,8 @@ if (engine.ok) {
   });
 
   engine.setPanelOffset(380);
+  // Pre-compile all theme shader programs once at startup so switching themes has zero GPU stall!
+  engine.precompileGroups(town.getThemeGroups());
   engine.start();
 } else {
   fallbackEl.hidden = false;
@@ -123,12 +126,22 @@ const panel = createPanel({
   },
 });
 
+let veilTimer = null;
+
 function applySettings(s, changedKeys = null, animate = true) {
   if (!engine.ok) return;
   const all = !changedKeys;
   const has = (k) => all || changedKeys.includes(k);
 
   if (has('theme')) {
+    if (animate && themeVeilEl && !isReducedMotion()) {
+      // Quick, silky 160ms frosted veil fade so theme switches feel seamless
+      themeVeilEl.classList.add('is-switching');
+      if (veilTimer) clearTimeout(veilTimer);
+      veilTimer = setTimeout(() => {
+        themeVeilEl.classList.remove('is-switching');
+      }, 170);
+    }
     town.setTheme(s.theme, animate);
     weather.setTheme(s.theme, animate);
     marquee.setTheme(s.theme);

@@ -186,8 +186,9 @@ export function createLamps(scene) {
     lamp.spriteMat.color.setRGB(envState.r, envState.g, envState.b);
     lamp.coneMat.color.setRGB(envState.r, envState.g, envState.b);
 
-    lamp.light.intensity = effective * 5.6;
-    lamp.lanternMat.emissiveIntensity = effective * 1.95;
+    lamp.light.intensity = effective * 5.2;
+    lamp.light.visible = effective > 0.004;
+    lamp.lanternMat.emissiveIntensity = effective * 1.85;
     lamp.spriteMat.opacity = Math.min(0.88, effective * 0.68);
     const s = 1.38 + Math.min(0.62, effective * 0.38);
     lamp.sprite.scale.set(s, s, 1);

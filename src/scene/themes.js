@@ -1,4 +1,4 @@
-export const THEME_IDS = ['pearlescent', 'christmas', 'halloween', 'sakura', 'fontaine'];
+export const THEME_IDS = ['pearlescent', 'christmas', 'halloween', 'sakura', 'fontaine', 'stardew'];
 
 export const THEMES = {
   pearlescent: {
@@ -318,6 +318,74 @@ export const THEMES = {
       reelColor: 0xe5c16c,   // Fontaine Clockwork Mek brass reel
       ticketColor: 0xf4efe8, // Arlecchino ivory-and-crimson Opera Epiclese ticket
       watcherIris: 0x48d8ff, // Neuvillette glowing Hydro-judgment iris
+    },
+  },
+
+  stardew: {
+    id: 'stardew',
+    label: 'Stardew Valley',
+    shortLabel: 'Stardew',
+    tag: 'PELICAN VALLEY FARM',
+    subtitle: 'Harvest Watch Ledger',
+    defaultWeather: 'leaves',
+    defaultWarmth: 2650,
+    defaultCamera: 'isometric',
+    defaultFog: 0.16,
+    sky: {
+      // Warm cozy golden-hour / twilight Pelican Valley harvest sky
+      dusk: [0x2a2448, 0x69476b, 0xd48462],
+      mid: [0x1c223d, 0x3b385c, 0x8f6262],
+      dawn: [0x304769, 0x6c879e, 0xe8ba8e],
+      auraA: 0xe8a86b,
+      auraB: 0x8bc983,
+      moonColor: 0xfff5d6,
+      moonScale: 1.15,
+    },
+    architecture: {
+      // Warm timber plaster, barn crimson, cedar wood, meadow sage & harvest gold
+      theaterBody: 0xe6d3b3, // warm cream Community Center plaster
+      leftBldg: 0x9c352d,    // classic Stardew crimson timber barn!
+      rightBldg: 0x8c5c3e,   // warm cedar-brick Stardrop Saloon
+      extraA: 0x7a563b,
+      extraB: 0xc9ab82,
+      trim: 0xf7efe0,        // crisp ivory timber trim
+      trimWarm: 0xd49a5a,    // honey oak beams
+      brass: 0xe8b84d,       // warm harvest gold
+      roadBase: 0x526e3d,    // lush Pelican Valley meadow grass!
+      sidewalkBase: 0xc29e74,// warm country cobblestone path
+      pavementAccent: '#8be06c',
+    },
+    windows: {
+      off: 0x302924,
+      soft: 0xd9a156,
+      litA: 0xffe08a,        // cozy lantern cottage glow
+      litB: 0xffc870,
+      bright: 0xfff2b8,
+    },
+    marquee: {
+      bgA: '#2b1d14',        // warm dark cedar sign
+      bgB: '#3d281a',
+      borderA: '#f2c45a',    // harvest gold
+      borderB: '#8be06c',    // Junimo leaf green
+      bravoA: '#fff8de',
+      bravoB: '#f7c959',
+      bravoC: '#90e374',
+    },
+    confetti: [0xf7c959, 0x8be06c, 0xe86452, 0xc98cf5, 0xfff4d6],
+    fireworks: [0xffd466, 0x8be06c, 0xff7b6b, 0xc98cf5, 0xfff2c2],
+    leaves: [0x8be06c, 0xf2c45a, 0xff9e66, 0xf7e3a1], // firefly-gold & autumn/spring valley leaves
+    character: {
+      // Cozy Pelican Valley Farmer Gentleman!
+      coat: 0x3b5f8c,        // crisp farmer denim-indigo jacket/overalls
+      vest: 0xf5ebd8,        // natural linen cream shirt
+      hat: 0xe6be6a,         // woven golden straw farmer hat
+      hatBand: 0xc73b32,     // red barn-ribbon hatband
+      accent: 0x8be06c,      // Junimo green accent
+      monocleGlow: 0xffe28a,
+      dripColor: 0x82de64,   // Junimo forest-spirit droplet!
+      reelColor: 0xeab94e,   // golden harvest mill wheel
+      ticketColor: 0xf5e5bc, // Pelican Valley Fair golden ticket
+      watcherIris: 0xb975f5, // glowing purple Stardrop iris!
     },
   },
 };

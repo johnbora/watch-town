@@ -28,14 +28,18 @@ export function createRenderer(canvas) {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   renderer.setPixelRatio(dpr);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.12;
-  renderer.shadowMap.enabled = false;
+  renderer.toneMappingExposure = 1.08;
+
+  // Enable soft PCF shadows from a single clean directional key/moon light
+  // for grounded, clear, architectural depth without cartoonish flatness.
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(PEARL_PALETTE.bg);
-  scene.fog = new THREE.FogExp2(PEARL_PALETTE.bg, 0.019);
+  scene.fog = new THREE.FogExp2(PEARL_PALETTE.bg, 0.017);
 
-  // Bake procedural Nocturnal Pearlescent IBL environment map
+  // Bake procedural Nocturnal Pearlescent + Studio-Strip IBL environment map
   const envTex = buildPearlescentEnvironment(renderer);
   scene.environment = envTex;
 
@@ -47,13 +51,32 @@ export function createRenderer(canvas) {
 
   renderer.setSize(width, height, false);
 
-  const composer = new EffectComposer(renderer);
+  // WebGL2 MSAA (4x samples) HalfFloat render target for EffectComposer!
+  // Without this, EffectComposer disables hardware antialiasing and causes jagged edges.
+  const isWebGL2 = renderer.capabilities.isWebGL2;
+  const rtParams = {
+    type: THREE.HalfFloatType,
+    minFilter: THREE.LinearFilter,
+    magFilter: THREE.LinearFilter,
+    samples: isWebGL2 ? 4 : 0,
+  };
+  const renderTarget = new THREE.WebGLRenderTarget(
+    Math.max(1, Math.floor(width * dpr)),
+    Math.max(1, Math.floor(height * dpr)),
+    rtParams
+  );
+
+  const composer = new EffectComposer(renderer, renderTarget);
+  composer.setPixelRatio(dpr);
+  composer.setSize(width, height);
+
   const renderPass = new RenderPass(scene, camera);
+  // Refined, restrained bloom so models remain razor-clear & vector-crisp
   const bloomPass = new UnrealBloomPass(
     new THREE.Vector2(width, height),
-    0.56,
-    0.52,
-    0.82
+    0.38,
+    0.42,
+    0.88
   );
   const outputPass = new OutputPass();
 
@@ -85,9 +108,11 @@ export function createRenderer(canvas) {
     const h = parent ? parent.clientHeight : window.innerHeight;
     if (w <= 0 || h <= 0) return;
 
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    const curDpr = Math.min(window.devicePixelRatio || 1, 2);
+    renderer.setPixelRatio(curDpr);
     applyCameraProjection(w, h);
     renderer.setSize(w, h, false);
+    composer.setPixelRatio(curDpr);
     composer.setSize(w, h);
     bloomPass.resolution.set(w, h);
   }
@@ -113,6 +138,23 @@ export function createRenderer(canvas) {
     }
   }
   document.addEventListener('visibilitychange', onVisibilityChange);
+
+  /**
+   * Pre-compiles shaders for all theme prop groups up front so switching
+   * themes never stalls the main thread with synchronous gl.compileShader calls.
+   */
+  function precompileGroups(groupsToWarm = []) {
+    const prevStates = groupsToWarm.map((g) => g.visible);
+    for (const g of groupsToWarm) g.visible = true;
+    try {
+      renderer.compile(scene, camera);
+    } catch {
+      // Ignore if context lost
+    }
+    for (let i = 0; i < groupsToWarm.length; i++) {
+      groupsToWarm[i].visible = prevStates[i];
+    }
+  }
 
   function tick(now) {
     if (disposed || paused) {
@@ -151,6 +193,7 @@ export function createRenderer(canvas) {
     window.removeEventListener('resize', resize);
     document.removeEventListener('visibilitychange', onVisibilityChange);
     envTex.dispose();
+    renderTarget.dispose();
     composer.dispose();
     renderer.dispose();
   }
@@ -169,6 +212,7 @@ export function createRenderer(canvas) {
     start,
     resize,
     setPanelOffset,
+    precompileGroups,
     capturePNG,
     dispose,
   };
