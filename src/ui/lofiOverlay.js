@@ -59,12 +59,26 @@ const ROOM_FX = {
 
 const PRELOADED = new Map();
 
+function prefer4kAssets() {
+  const effectiveW = (window.screen?.width || window.innerWidth || 1920) * (window.devicePixelRatio || 1);
+  return effectiveW > 1920;
+}
+
+function lofiAssetUrl(id, hiRes = prefer4kAssets()) {
+  return hiRes ? `./lofi/4k/${id}.webp` : `./lofi/${id}.webp`;
+}
+
+function lofiAssetSrcset(id) {
+  return `./lofi/${id}.webp 1920w, ./lofi/4k/${id}.webp 3840w`;
+}
+
 function preloadLofiRooms() {
+  const hiRes = prefer4kAssets();
   for (const id of THEME_IDS) {
     if (PRELOADED.has(id)) continue;
     const img = new Image();
     img.decoding = 'async';
-    img.src = `./lofi/${id}.png`;
+    img.src = lofiAssetUrl(id, hiRes);
     PRELOADED.set(id, img);
   }
 }
@@ -340,7 +354,9 @@ export function createLofiOverlay() {
     }
 
     if (imgEl && (themeChanged || !imgEl.getAttribute('src'))) {
-      imgEl.src = `./lofi/${activeTheme}.png`;
+      imgEl.sizes = '100vw';
+      imgEl.srcset = lofiAssetSrcset(activeTheme);
+      imgEl.src = lofiAssetUrl(activeTheme);
       recolorAmbient();
     }
 
