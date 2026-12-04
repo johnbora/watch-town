@@ -1,4 +1,4 @@
-export const THEME_IDS = ['pearlescent', 'christmas', 'halloween', 'sakura'];
+export const THEME_IDS = ['pearlescent', 'christmas', 'halloween', 'sakura', 'fontaine'];
 
 export const THEMES = {
   pearlescent: {
@@ -250,6 +250,74 @@ export const THEMES = {
       reelColor: 0xe8b8a8,   // rose-gold lacquer reel
       ticketColor: 0xf7c6d9, // hanami festival pass
       watcherIris: 0xf5a2c6, // blossom pearl iris
+    },
+  },
+
+  fontaine: {
+    id: 'fontaine',
+    label: 'Fontaine (Genshin)',
+    shortLabel: 'Fontaine',
+    tag: 'COURT OF FONTAINE',
+    subtitle: 'Opera Epiclese Watch Ledger',
+    defaultWeather: 'clear',
+    defaultWarmth: 3650,
+    defaultCamera: 'isometric',
+    defaultFog: 0.14,
+    sky: {
+      // Bright luminous Fontaine cerulean plateau twilight (echoing the Fontaine cliff screenshot!)
+      dusk: [0x1c3a6e, 0x3b76b8, 0x89c7e8],
+      mid: [0x13274d, 0x26548c, 0x5ea9d6],
+      dawn: [0x2a5c9e, 0x5ba3d9, 0xa8e0f5],
+      auraA: 0x4ad6ff,
+      auraB: 0x9edbff,
+      moonColor: 0xf7fcff,
+      moonScale: 1.12,
+    },
+    architecture: {
+      // Belle Époque Court of Fontaine limestone, Neuvillette sapphire-navy, antique gold & Arlecchino crimson accents
+      theaterBody: 0xdfd8cc, // warm Fontaine carved limestone
+      leftBldg: 0xd6cfc3,
+      rightBldg: 0xe3dcd0,
+      extraA: 0xd4cdc0,
+      extraB: 0xdcd5c9,
+      trim: 0xf7f5f0,        // Arlecchino crisp porcelain white
+      trimWarm: 0xede6da,
+      brass: 0xe2bc66,       // Fontaine antique clockwork gold
+      roadBase: 0x1b3054,    // deep royal Neuvillette sapphire pavement
+      sidewalkBase: 0xdad4c8,// pale carved Fontaine marble plaza
+      pavementAccent: '#48d6ff',
+    },
+    windows: {
+      off: 0x1a3159,         // Neuvillette royal navy glass
+      soft: 0x4ca9d9,        // Hydro cyan shimmer
+      litA: 0x70e2ff,        // luminous Hydro azure
+      litB: 0xffe09c,        // warm Opera Epiclese chandelier gold
+      bright: 0xb0f2ff,
+    },
+    marquee: {
+      bgA: '#132447',        // Neuvillette royal navy
+      bgB: '#2b131c',        // Arlecchino deep crimson shadow
+      borderA: '#e5c16c',    // antique gold
+      borderB: '#4ad6ff',    // Hydro cyan
+      bravoA: '#f7f5f0',     // porcelain white
+      bravoB: '#4ad6ff',     // Hydro azure
+      bravoC: '#e03546',     // Arlecchino crimson
+    },
+    confetti: [0xf7f5f0, 0x4ad6ff, 0x1a3568, 0xd42638, 0xe5c16c],
+    fireworks: [0x4ad6ff, 0xe5c16c, 0xe63244, 0xf7f5f0, 0x7ceeff],
+    leaves: [0x7ceeff, 0xf7f5f0, 0xe5c16c, 0xd42638],
+    character: {
+      // Neuvillette royal hydro-navy + Arlecchino porcelain-white & crimson-scarlet palette!
+      coat: 0x162b54,        // Neuvillette deep royal hydro-navy velvet coat
+      vest: 0xf5f3f0,        // Arlecchino crisp porcelain-white tailored waistcoat
+      hat: 0x152342,         // royal navy hat
+      hatBand: 0xd12234,     // Arlecchino crimson-scarlet band!
+      accent: 0x4ad6ff,      // Hydro cyan gem accent
+      monocleGlow: 0x4ad6ff, // glowing Hydro lens
+      dripColor: 0x48d8ff,   // Primordial Sea / Hydro droplet
+      reelColor: 0xe5c16c,   // Fontaine Clockwork Mek brass reel
+      ticketColor: 0xf4efe8, // Arlecchino ivory-and-crimson Opera Epiclese ticket
+      watcherIris: 0x48d8ff, // Neuvillette glowing Hydro-judgment iris
     },
   },
 };

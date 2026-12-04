@@ -9,14 +9,23 @@ const PRESETS = {
   street: {
     pos: new THREE.Vector3(-2.6, 4.4, 18.8),
     target: new THREE.Vector3(-2.2, 3.1, -1.6),
+    fov: 42,
+  },
+  isometric: {
+    // True 45-degree corner isometric diorama view framing full domes, corner wing, plaza fountain, and aqueduct
+    pos: new THREE.Vector3(-28.5, 22.0, 28.5),
+    target: new THREE.Vector3(1.4, 4.2, 0.2),
+    fov: 27,
   },
   marquee: {
     pos: new THREE.Vector3(2.5, 3.65, 9.4),
     target: new THREE.Vector3(2.5, 3.45, -1.8),
+    fov: 42,
   },
   'birds-eye': {
     pos: new THREE.Vector3(-3.2, 14.2, 17.6),
     target: new THREE.Vector3(-2.0, 1.5, -2.2),
+    fov: 42,
   },
 };
 
@@ -25,7 +34,7 @@ export function createCameraController(camera, domElement, getBartholomewPos) {
   controls.enableDamping = true;
   controls.dampingFactor = 0.06;
   controls.minDistance = 4.2;
-  controls.maxDistance = 32;
+  controls.maxDistance = 62;
   controls.maxPolarAngle = Math.PI * 0.485;
   controls.minPolarAngle = 0.16;
   controls.panSpeed = 0.7;
@@ -65,17 +74,21 @@ export function createCameraController(camera, domElement, getBartholomewPos) {
         camTween = gsap.timeline();
         camTween
           .to(camera.position, { x: bpos.x + 0.8, y: 2.8, z: 7.0, duration: dur, ease: 'power2.inOut' }, 0)
-          .to(controls.target, { x: bpos.x, y: 1.4, z: -1.1, duration: dur, ease: 'power2.inOut' }, 0);
+          .to(controls.target, { x: bpos.x, y: 1.4, z: -1.1, duration: dur, ease: 'power2.inOut' }, 0)
+          .to(camera, { fov: 42, duration: dur, ease: 'power2.inOut', onUpdate: () => camera.updateProjectionMatrix() }, 0);
       }
       return;
     }
 
     followMode = false;
     const preset = PRESETS[activePreset] || PRESETS.street;
+    const targetFov = preset.fov || 42;
     const dur = animate && !isReducedMotion() ? 1.05 : 0;
     if (dur === 0) {
       camera.position.copy(preset.pos);
       controls.target.copy(preset.target);
+      camera.fov = targetFov;
+      camera.updateProjectionMatrix();
       controls.update();
       return;
     }
@@ -83,7 +96,8 @@ export function createCameraController(camera, domElement, getBartholomewPos) {
     camTween = gsap.timeline();
     camTween
       .to(camera.position, { x: preset.pos.x, y: preset.pos.y, z: preset.pos.z, duration: dur, ease: 'power2.inOut' }, 0)
-      .to(controls.target, { x: preset.target.x, y: preset.target.y, z: preset.target.z, duration: dur, ease: 'power2.inOut' }, 0);
+      .to(controls.target, { x: preset.target.x, y: preset.target.y, z: preset.target.z, duration: dur, ease: 'power2.inOut' }, 0)
+      .to(camera, { fov: targetFov, duration: dur, ease: 'power2.inOut', onUpdate: () => camera.updateProjectionMatrix() }, 0);
   }
 
   function setAutoOrbit(speed, animate = true) {

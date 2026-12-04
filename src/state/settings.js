@@ -1,4 +1,4 @@
-import { THEME_IDS } from '../scene/themes.js';
+import { THEME_IDS, getTheme } from '../scene/themes.js';
 
 export const SETTINGS_STORAGE_KEY = 'watch-town-v2-settings-v1';
 
@@ -43,7 +43,14 @@ function safeLoadSettings() {
     // Storage blocked
   }
   const urlTheme = getUrlThemeOverride();
-  if (urlTheme) merged.theme = urlTheme;
+  if (urlTheme) {
+    const t = getTheme(urlTheme);
+    merged.theme = t.id;
+    merged.weather = t.defaultWeather;
+    merged.lampWarmth = t.defaultWarmth;
+    if (t.defaultCamera) merged.cameraPreset = t.defaultCamera;
+    if (t.defaultFog != null) merged.fog = t.defaultFog;
+  }
   if (!THEME_IDS.includes(merged.theme)) merged.theme = 'pearlescent';
   return merged;
 }

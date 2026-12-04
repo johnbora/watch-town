@@ -65,8 +65,9 @@ if (engine.ok) {
     characters.getBartholomewPosition()
   );
 
-  engine.onTick((dt) => {
+  engine.onTick((dt, elapsed) => {
     cameraCtrl.tick(dt);
+    town.tick(elapsed);
     weather.tick(dt);
     characters.tick(dt);
     celebrate.tick(dt);

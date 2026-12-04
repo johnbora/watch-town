@@ -9,6 +9,7 @@ Switch themes live in the panel header or link directly to a specific theme:
 - **Christmas Market:** `?theme=christmas`
 - **Halloween Hollow:** `?theme=halloween`
 - **Sakura Hanami:** `?theme=sakura`
+- **Court of Fontaine (Genshin Impact · 45° Isometric Corner):** `?theme=fontaine`
 
 ## Local Development
 

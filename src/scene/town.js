@@ -339,6 +339,269 @@ function buildSakuraProps(tx, fz) {
   return grp;
 }
 
+/**
+ * Holiday / World Props: Genshin Impact — Court of Fontaine (45° Isometric Corner District)
+ * Features:
+ *  - Belle Époque cobalt-navy & antique-gold French mansard domes on theater & neighbors
+ *  - 90° perpendicular Corner Arcade Wing + Corner Rotunda forming a true L-shaped isometric plaza
+ *  - Central tiered Fountain of Lucine with glowing Hydro-cyan water rings & marble mosaic
+ *  - Elevated Fontaine Aqueduct arches + cascading turquoise cliff waterfalls in background
+ *  - Neuvillette sapphire & Arlecchino crimson-white court banners
+ */
+function buildFontaineProps(tx, fz, matBrass) {
+  const grp = new THREE.Group();
+  grp.name = 'FontaineDistrictProps';
+  grp.visible = false;
+
+  const limestoneMat = motherOfPearlMat(0xe5dfd4, { roughness: 0.42, clearcoat: 0.25, iridescence: 0.25 });
+  const porcelainMat = motherOfPearlMat(0xf7f5f0, { roughness: 0.24, clearcoat: 0.65, iridescence: 0.4 });
+  const mansardBlueMat = obsidianPearlMat(0x163160, { roughness: 0.28, metalness: 0.28, clearcoat: 0.78, iridescence: 0.65 });
+  const crimsonMat = new THREE.MeshPhysicalMaterial({ color: 0xc92032, roughness: 0.44, sheen: 0.85, side: THREE.DoubleSide });
+  const sapphireBannerMat = new THREE.MeshPhysicalMaterial({ color: 0x19428a, roughness: 0.42, sheen: 0.85, side: THREE.DoubleSide });
+  const hydroWaterMat = new THREE.MeshPhysicalMaterial({
+    color: 0x3ad4ff,
+    emissive: 0x1e8ec4,
+    emissiveIntensity: 0.65,
+    roughness: 0.06,
+    metalness: 0.1,
+    clearcoat: 1.0,
+    iridescence: 0.9,
+    transparent: true,
+    opacity: 0.86,
+  });
+  const hydroGlowMat = new THREE.MeshBasicMaterial({ color: 0x7beeff, toneMapped: false, transparent: true, opacity: 0.85 });
+  const winGlowMat = new THREE.MeshBasicMaterial({ color: 0x82eaff, toneMapped: false });
+  const warmWinMat = new THREE.MeshBasicMaterial({ color: 0xffe4a8, toneMapped: false });
+  const cliffMat = new THREE.MeshStandardMaterial({ color: 0x3b5878, roughness: 0.82 });
+
+  // 1. Grand Opera Epiclese Cobalt-Blue & Gold Mansard Dome seated flush on the theater roof!
+  const domeBase = new THREE.Mesh(new THREE.CylinderGeometry(2.75, 3.05, 0.9, 24), porcelainMat);
+  domeBase.position.set(tx, 7.35, fz - 3.3);
+  const mainDome = new THREE.Mesh(
+    new THREE.SphereGeometry(2.75, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.54),
+    mansardBlueMat
+  );
+  mainDome.scale.set(1.18, 1.15, 0.98);
+  mainDome.position.set(tx, 7.72, fz - 3.3);
+  const domeLantern = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.56, 0.85, 12), matBrass);
+  domeLantern.position.set(tx, 10.88, fz - 3.3);
+  const domeSpire = new THREE.Mesh(new THREE.ConeGeometry(0.26, 1.4, 12), matBrass);
+  domeSpire.position.set(tx, 11.98, fz - 3.3);
+  const domeGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), hydroGlowMat);
+  domeGem.position.set(tx, 12.82, fz - 3.3);
+  grp.add(domeBase, mainDome, domeLantern, domeSpire, domeGem);
+
+  // Brass ribs curving over the Opera Epiclese dome
+  for (let i = 0; i < 6; i++) {
+    const rib = new THREE.Mesh(new THREE.TorusGeometry(2.78, 0.055, 8, 24, Math.PI), matBrass);
+    rib.position.set(tx, 7.72, fz - 3.3);
+    rib.rotation.y = (i / 6) * Math.PI;
+    rib.scale.set(1.18, 1.15, 0.98);
+    grp.add(rib);
+  }
+
+  // Mansard cobalt roofs crowning the left & far-left buildings
+  for (const [mx, my, mw, md] of [
+    [-5.0, 5.25, 5.3, 5.6],
+    [-10.35, 7.45, 4.8, 5.6],
+    [-14.95, 6.05, 4.1, 5.3],
+  ]) {
+    const mansard = new THREE.Mesh(new THREE.CylinderGeometry(mw * 0.42, mw * 0.62, 1.5, 4), mansardBlueMat);
+    mansard.rotation.y = Math.PI / 4;
+    mansard.position.set(mx, my, fz - md / 2);
+    const crest = new THREE.Mesh(new RoundedBoxGeometry(mw * 0.62, 0.14, md * 0.62, 2, 0.02), matBrass);
+    crest.position.set(mx, my + 0.78, fz - md / 2);
+    grp.add(mansard, crest);
+  }
+
+  // Neuvillette Sapphire & Arlecchino Crimson-White Court Banners on Theater Pilasters
+  const bannerXs = [
+    { x: tx - 4.3, mat: crimsonMat },
+    { x: tx - 3.05, mat: sapphireBannerMat },
+    { x: tx + 3.05, mat: sapphireBannerMat },
+    { x: tx + 4.3, mat: crimsonMat },
+  ];
+  for (const b of bannerXs) {
+    const cloth = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 2.2), b.mat);
+    cloth.position.set(b.x, 5.35, fz + 0.24);
+    const goldRod = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.56, 8), matBrass);
+    goldRod.rotation.z = Math.PI / 2;
+    goldRod.position.set(b.x, 6.46, fz + 0.25);
+    const trimDia = new THREE.Mesh(new THREE.OctahedronGeometry(0.11, 0), matBrass);
+    trimDia.scale.set(0.8, 1.4, 0.2);
+    trimDia.position.set(b.x, 5.55, fz + 0.26);
+    grp.add(cloth, goldRod, trimDia);
+  }
+
+  // 2. 90-Degree Perpendicular Fontaine Corner Arcade Wing (x = +10.2, running along +Z!)
+  // Forms a true L-shaped isometric city district around the plaza!
+  const wingX = 11.4;
+
+  // Perpendicular marble sidewalk promenade along the corner wing
+  const perpWalk = new THREE.Mesh(new RoundedBoxGeometry(3.2, 0.2, 15.5, 2, 0.03), limestoneMat);
+  perpWalk.position.set(8.4, 0.1, 6.2);
+  const perpCurb = new THREE.Mesh(new RoundedBoxGeometry(0.16, 0.06, 15.5, 2, 0.02), porcelainMat);
+  perpCurb.position.set(6.88, 0.19, 6.2);
+  grp.add(perpWalk, perpCurb);
+
+  // Corner Rotunda Pavilion tying the X-street and Z-street cleanly at 90 degrees!
+  const rotX = 9.8;
+  const rotZ = 0.2;
+  const rotBody = new THREE.Mesh(new THREE.CylinderGeometry(2.35, 2.45, 7.6, 20), porcelainMat);
+  rotBody.position.set(rotX, 4.0, rotZ);
+  const rotCornice = new THREE.Mesh(new THREE.TorusGeometry(2.48, 0.14, 10, 24), matBrass);
+  rotCornice.rotation.x = Math.PI / 2;
+  rotCornice.position.set(rotX, 7.82, rotZ);
+  const rotDome = new THREE.Mesh(
+    new THREE.SphereGeometry(2.38, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.55),
+    mansardBlueMat
+  );
+  rotDome.scale.y = 1.25;
+  rotDome.position.set(rotX, 7.85, rotZ);
+  const rotSpire = new THREE.Mesh(new THREE.ConeGeometry(0.18, 1.5, 10), matBrass);
+  rotSpire.position.set(rotX, 11.4, rotZ);
+  grp.add(rotBody, rotCornice, rotDome, rotSpire);
+
+  // Two Belle Époque Perpendicular Townhouses running forward along +Z (facing -X into the plaza!)
+  const cornerWings = [
+    { z: 5.0, len: 5.6, h: 6.4 },
+    { z: 10.6, len: 5.2, h: 5.4 },
+  ];
+  cornerWings.forEach((cw, wi) => {
+    const body = new THREE.Mesh(new RoundedBoxGeometry(4.6, cw.h, cw.len, 2, 0.06), wi === 0 ? limestoneMat : porcelainMat);
+    body.position.set(wingX, cw.h / 2 + 0.2, cw.z);
+    const roof = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 3.0, 1.75, 4), mansardBlueMat);
+    roof.rotation.y = Math.PI / 4;
+    roof.scale.set(1.0, 1.0, cw.len / 4.4);
+    roof.position.set(wingX, cw.h + 1.05, cw.z);
+    const eaves = new THREE.Mesh(new RoundedBoxGeometry(4.9, 0.24, cw.len + 0.24, 2, 0.03), matBrass);
+    eaves.position.set(wingX, cw.h + 0.26, cw.z);
+    grp.add(body, roof, eaves);
+
+    // Arched glowing Fontaine windows on the -X facade facing our isometric camera!
+    for (let row = 0; row < 2; row++) {
+      for (let col = -1; col <= 1; col += 2) {
+        const wz = cw.z + col * 1.35;
+        const wy = 2.4 + row * 2.2;
+        const frame = new THREE.Mesh(new RoundedBoxGeometry(0.16, 1.35, 0.96, 2, 0.02), matBrass);
+        frame.position.set(wingX - 2.32, wy, wz);
+        const pane = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.76, 1.15),
+          (row + wi) % 2 === 0 ? winGlowMat : warmWinMat
+        );
+        pane.rotation.y = -Math.PI / 2;
+        pane.position.set(wingX - 2.41, wy, wz);
+        grp.add(frame, pane);
+      }
+    }
+
+    // Hanging crimson & sapphire banners on the perpendicular facade
+    const wingBanner = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.45, 2.0),
+      wi === 0 ? crimsonMat : sapphireBannerMat
+    );
+    wingBanner.rotation.y = -Math.PI / 2;
+    wingBanner.position.set(wingX - 2.44, 4.0, cw.z);
+    grp.add(wingBanner);
+  });
+
+  // 3. Central Tiered Fountain of Lucine in the Foreground Isometric Courtyard!
+  const fx = -1.6;
+  const fzPlaza = 5.4;
+
+  // Radial marble & brass compass mosaic inlaid under the acetate glass pavement
+  const mosaicRing = new THREE.Mesh(new THREE.RingGeometry(2.65, 3.35, 32), matBrass);
+  mosaicRing.rotation.x = -Math.PI / 2;
+  mosaicRing.position.set(fx, 0.018, fzPlaza);
+  const mosaicBase = new THREE.Mesh(new THREE.CircleGeometry(2.65, 32), porcelainMat);
+  mosaicBase.rotation.x = -Math.PI / 2;
+  mosaicBase.position.set(fx, 0.016, fzPlaza);
+  grp.add(mosaicBase, mosaicRing);
+
+  // Octagonal carved marble fountain rim + shimmering Hydro water pool
+  const outerRim = new THREE.Mesh(new THREE.CylinderGeometry(2.35, 2.55, 0.56, 8), porcelainMat);
+  outerRim.position.set(fx, 0.28, fzPlaza);
+  const rimTrim = new THREE.Mesh(new THREE.TorusGeometry(2.35, 0.08, 8, 8), matBrass);
+  rimTrim.rotation.x = Math.PI / 2;
+  rimTrim.position.set(fx, 0.56, fzPlaza);
+  const poolWater = new THREE.Mesh(new THREE.CircleGeometry(2.2, 24), hydroWaterMat);
+  poolWater.rotation.x = -Math.PI / 2;
+  poolWater.position.set(fx, 0.48, fzPlaza);
+
+  // Two sculptural marble water tiers + glowing Hydro crown
+  const ped1 = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.62, 1.35, 16), limestoneMat);
+  ped1.position.set(fx, 0.95, fzPlaza);
+  const bowl1 = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 0.55, 0.32, 16), porcelainMat);
+  bowl1.position.set(fx, 1.68, fzPlaza);
+  const water1 = new THREE.Mesh(new THREE.CircleGeometry(1.18, 20), hydroWaterMat);
+  water1.rotation.x = -Math.PI / 2;
+  water1.position.set(fx, 1.85, fzPlaza);
+
+  const ped2 = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.36, 1.05, 14), limestoneMat);
+  ped2.position.set(fx, 2.35, fzPlaza);
+  const bowl2 = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.28, 0.24, 14), matBrass);
+  bowl2.position.set(fx, 2.9, fzPlaza);
+
+  // Shimmering animated Hydro water-spires & ripple ring
+  const jetSpire = new THREE.Mesh(new THREE.ConeGeometry(0.28, 1.15, 12), hydroGlowMat);
+  jetSpire.position.set(fx, 3.55, fzPlaza);
+  const rippleRing = new THREE.Mesh(new THREE.TorusGeometry(1.55, 0.035, 8, 28), hydroGlowMat);
+  rippleRing.rotation.x = Math.PI / 2;
+  rippleRing.position.set(fx, 0.52, fzPlaza);
+
+  const fountainLight = new THREE.PointLight(0x4ad8ff, 4.2, 10.5, 2);
+  fountainLight.position.set(fx, 2.5, fzPlaza);
+  grp.add(outerRim, rimTrim, poolWater, ped1, bowl1, water1, ped2, bowl2, jetSpire, rippleRing, fountainLight);
+
+  // 4. Iconic Elevated Fontaine Aqueduct & Cascading Cliff Waterfall in Background!
+  const aqZ = -13.5;
+  const aqDeck = new THREE.Mesh(new RoundedBoxGeometry(44, 0.72, 2.2, 2, 0.06), limestoneMat);
+  aqDeck.position.set(-2, 11.4, aqZ);
+  const aqWater = new THREE.Mesh(new THREE.BoxGeometry(44, 0.24, 1.55), hydroWaterMat);
+  aqWater.position.set(-2, 11.82, aqZ);
+  const aqTrim = new THREE.Mesh(new THREE.BoxGeometry(44, 0.16, 2.35), matBrass);
+  aqTrim.position.set(-2, 11.05, aqZ);
+  grp.add(aqDeck, aqWater, aqTrim);
+
+  // Slender tall aqueduct arches & piers
+  for (let px = -20; px <= 16; px += 6) {
+    const pier = new THREE.Mesh(new RoundedBoxGeometry(1.15, 11.2, 1.65, 2, 0.04), limestoneMat);
+    pier.position.set(px, 5.6, aqZ);
+    const arch = new THREE.Mesh(new THREE.TorusGeometry(2.45, 0.36, 8, 16, Math.PI), porcelainMat);
+    arch.position.set(px + 3, 8.6, aqZ);
+    grp.add(pier, arch);
+  }
+
+  // Towering Fontaine plateau cliff + cascading turquoise waterfall on far-left background
+  const cliff = new THREE.Mesh(new RoundedBoxGeometry(10, 12.5, 6.5, 2, 0.25), cliffMat);
+  cliff.position.set(-19.5, 6.25, -15.5);
+  const waterfallMat = new THREE.MeshBasicMaterial({
+    color: 0x62e2ff,
+    transparent: true,
+    opacity: 0.72,
+    toneMapped: false,
+  });
+  const waterfall = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 12.2), waterfallMat);
+  waterfall.position.set(-16.8, 6.1, -12.1);
+  waterfall.rotation.y = 0.28;
+  const foamRing = new THREE.Mesh(new THREE.CircleGeometry(3.8, 24), hydroGlowMat);
+  foamRing.rotation.x = -Math.PI / 2;
+  foamRing.position.set(-16.6, 0.06, -11.4);
+  grp.add(cliff, waterfall, foamRing);
+
+  return {
+    group: grp,
+    animate(elapsed) {
+      if (!grp.visible) return;
+      const pulse = 0.5 + 0.5 * Math.sin(elapsed * 2.6);
+      rippleRing.scale.setScalar(0.88 + pulse * 0.24);
+      jetSpire.scale.y = 0.92 + Math.sin(elapsed * 4.2) * 0.14;
+      waterfallMat.opacity = 0.64 + Math.sin(elapsed * 3.1) * 0.12;
+      domeGem.rotation.y = elapsed * 0.8;
+    },
+  };
+}
+
 export function createTown(scene) {
   const group = new THREE.Group();
   group.name = 'WatchTownWorld';
@@ -803,11 +1066,12 @@ export function createTown(scene) {
     group.add(tower);
   }
 
-  // ---------- 4. Holiday Props Groups ----------
+  // ---------- 4. Holiday & World Props Groups ----------
   const christmasProps = buildChristmasProps(tx, fz, matBrass);
   const halloweenProps = buildHalloweenProps(tx, fz);
   const sakuraProps = buildSakuraProps(tx, fz);
-  group.add(christmasProps, halloweenProps, sakuraProps);
+  const fontaineProps = buildFontaineProps(tx, fz, matBrass);
+  group.add(christmasProps, halloweenProps, sakuraProps, fontaineProps.group);
 
   // ---------- 5. Instanced Glowing Windows ----------
   const winCount = windowSpecs.length;
@@ -907,10 +1171,11 @@ export function createTown(scene) {
     colorBright.setHex(theme.windows.bright);
     setLitWindows(lastDoneCount, lastAllLit);
 
-    // Toggle holiday props groups
+    // Toggle holiday / world props groups
     christmasProps.visible = theme.id === 'christmas';
     halloweenProps.visible = theme.id === 'halloween';
     sakuraProps.visible = theme.id === 'sakura';
+    fontaineProps.group.visible = theme.id === 'fontaine';
   }
 
   setLitWindows(0, false);
@@ -953,5 +1218,8 @@ export function createTown(scene) {
     setLobbyGlow,
     setWetRoad,
     setTheme,
+    tick(elapsed) {
+      fontaineProps.animate(elapsed);
+    },
   };
 }

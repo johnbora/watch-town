@@ -341,6 +341,39 @@ function buildBartholomew3D(shadowTex) {
   sakuraPin.visible = false;
   body.add(sakuraPin);
 
+  // 4) Fontaine (Neuvillette x Arlecchino) Judge Mantlet, Ruffled Jabot, Crimson Brooch & Hydro Trim!
+  const fontaineRegalia = new THREE.Group();
+  const hydroCyanMat = new THREE.MeshBasicMaterial({ color: 0x4ad8ff, toneMapped: false });
+  const arleCrimsonMat = new THREE.MeshPhysicalMaterial({ color: 0xd11e30, roughness: 0.22, clearcoat: 0.9 });
+  const mantletMat = new THREE.MeshPhysicalMaterial({ color: 0x153166, roughness: 0.45, sheen: 0.9, side: THREE.DoubleSide });
+  // Flowing Neuvillette royal-blue scalloped shoulder mantlet
+  const mantlet = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.16, 0.34, 0.34, 16, 1, true, Math.PI * 0.18, Math.PI * 1.64),
+    mantletMat
+  );
+  mantlet.position.set(0, 1.07, -0.02);
+  // Glowing Hydro-cyan trim along mantlet hem
+  const hydroTrim = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.012, 8, 20, Math.PI * 1.5), hydroCyanMat);
+  hydroTrim.rotation.x = Math.PI / 2;
+  hydroTrim.rotation.z = Math.PI * 0.75;
+  hydroTrim.position.set(0, 0.91, -0.02);
+  // Crisp white ruffled jabot + Arlecchino crimson-diamond jewel at collar
+  const jabot = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.18, 10), matCollar);
+  jabot.rotation.x = Math.PI;
+  jabot.position.set(0, 1.11, 0.15);
+  const crimsonGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.032, 0), arleCrimsonMat);
+  crimsonGem.scale.set(0.8, 1.3, 0.55);
+  crimsonGem.position.set(0, 1.18, 0.165);
+  // Gilded Fontaine shoulder epaulettes
+  for (const sx of [-0.21, 0.21]) {
+    const ep = new THREE.Mesh(new RoundedBoxGeometry(0.11, 0.03, 0.11, 2, 0.01), matBrass);
+    ep.position.set(sx, 1.21, 0);
+    fontaineRegalia.add(ep);
+  }
+  fontaineRegalia.add(mantlet, hydroTrim, jabot, crimsonGem);
+  fontaineRegalia.visible = false;
+  body.add(fontaineRegalia);
+
   // ---- Articulated Arms (Shoulder -> Upper Arm -> Elbow -> Forearm -> Cuff -> Hand) ----
   const leftArmPivot = new THREE.Group();
   leftArmPivot.position.set(-0.22, 1.14, 0);
@@ -369,14 +402,18 @@ function buildBartholomew3D(shadowTex) {
   rHand.position.set(0.04, -0.5, 0.075);
   rightArmPivot.add(rUpper, rFore, rCuff, rHand);
 
-  // Sculpted Brass Crook Walking Cane
+  // Sculpted Brass Crook Walking Cane (with optional Neuvillette glowing Hydro cane gem!)
   const caneGroup = new THREE.Group();
   caneGroup.position.set(0.05, -0.49, 0.09);
   const caneShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.012, 0.66, 8), matBrass);
   caneShaft.position.y = -0.3;
   const caneCrook = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.015, 8, 14, Math.PI), matBrass);
   caneCrook.position.set(0.045, 0.03, 0);
-  caneGroup.add(caneShaft, caneCrook);
+  const caneHydroGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.034, 0), hydroCyanMat);
+  caneHydroGem.scale.set(0.75, 1.35, 0.75);
+  caneHydroGem.position.set(0.045, 0.02, 0);
+  caneHydroGem.visible = false;
+  caneGroup.add(caneShaft, caneCrook, caneHydroGem);
   rightArmPivot.add(caneGroup);
   body.add(rightArmPivot);
 
@@ -504,6 +541,8 @@ function buildBartholomew3D(shadowTex) {
       christmasFur,
       halloweenCape,
       sakuraPin,
+      fontaineRegalia,
+      caneHydroGem,
       bowlerDome,
       topHatCrown,
       hollyGroup,
@@ -1030,6 +1069,8 @@ export function createCharacters(scene, camera) {
     w.topHatCrown.visible = theme.id === 'halloween';
     w.bowlerDome.visible = theme.id !== 'halloween';
     w.sakuraPin.visible = theme.id === 'sakura';
+    w.fontaineRegalia.visible = theme.id === 'fontaine';
+    w.caneHydroGem.visible = theme.id === 'fontaine';
 
     // Update friends' themed finishes
     friendHandles.dripOuterMat.color.setHex(ch.dripColor);

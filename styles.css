@@ -46,6 +46,15 @@
   --pearl-grad: linear-gradient(125deg, #fff6fa 0%, #f7bdd4 45%, #f5d8b2 78%, #d2c6f7 100%);
 }
 
+:root[data-theme='fontaine'] {
+  --bg: #0f2042;
+  --panel-deep: rgba(14, 29, 60, 0.8);
+  --gold: #ebc874;
+  --pearl-aqua: #57ddff;
+  --pearl-rose: #e03c4d;
+  --pearl-grad: linear-gradient(125deg, #f7f5f0 0%, #57ddff 38%, #ebc874 72%, #e03c4d 100%);
+}
+
 *,
 *::before,
 *::after {
@@ -404,22 +413,22 @@ button {
 
 .theme-switcher {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 5px;
-  padding: 8px 14px;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+  padding: 8px 12px;
   border-bottom: 1px solid var(--rule);
   background: rgba(8, 10, 18, 0.35);
   flex-shrink: 0;
 }
 
 .theme-pill {
-  padding: 4px 4px;
+  padding: 4px 2px;
   background: rgba(255, 255, 255, 0.04);
   border: 1px solid var(--rule);
   border-radius: 999px;
   color: var(--muted);
-  font-size: 11.5px;
-  letter-spacing: 0.06em;
+  font-size: 11px;
+  letter-spacing: 0.03em;
   transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease;
 }
 

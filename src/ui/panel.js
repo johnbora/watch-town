@@ -61,10 +61,14 @@ export function createPanel({ store, settings, callbacks = {} }) {
     btn.addEventListener('click', () => {
       const nextTheme = btn.dataset.themePick;
       const theme = getTheme(nextTheme);
+      const nextCamera = theme.defaultCamera || 'street';
+      const nextFog = theme.defaultFog ?? 0.36;
       settings.update({
         theme: theme.id,
         weather: theme.defaultWeather,
         lampWarmth: theme.defaultWarmth,
+        cameraPreset: nextCamera,
+        fog: nextFog,
       });
       syncThemeUI(theme.id);
       renderEnvironment();
@@ -823,12 +827,14 @@ export function createPanel({ store, settings, callbacks = {} }) {
         <div class="preset-grid" role="group" aria-label="Camera presets">
           <button type="button" class="ghost-btn ${s.cameraPreset === 'street' ? 'is-active' : ''}"
             data-camera-preset="street" aria-pressed="${s.cameraPreset === 'street'}">Street</button>
+          <button type="button" class="ghost-btn ${s.cameraPreset === 'isometric' ? 'is-active' : ''}"
+            data-camera-preset="isometric" aria-pressed="${s.cameraPreset === 'isometric'}">Isometric 45°</button>
           <button type="button" class="ghost-btn ${s.cameraPreset === 'marquee' ? 'is-active' : ''}"
             data-camera-preset="marquee" aria-pressed="${s.cameraPreset === 'marquee'}">Marquee</button>
           <button type="button" class="ghost-btn ${s.cameraPreset === 'birds-eye' ? 'is-active' : ''}"
             data-camera-preset="birds-eye" aria-pressed="${s.cameraPreset === 'birds-eye'}">Bird's-eye</button>
           <button type="button" class="ghost-btn ${s.cameraPreset === 'follow' ? 'is-active' : ''}"
-            data-camera-preset="follow" aria-pressed="${s.cameraPreset === 'follow'}">Follow Bartholomew</button>
+            data-camera-preset="follow" aria-pressed="${s.cameraPreset === 'follow'}" style="grid-column: span 2;">Follow Bartholomew</button>
         </div>
 
         <div class="slider-control">
