@@ -11,6 +11,7 @@ Switch themes live in the panel header or link directly to a specific theme:
 - **Sakura Hanami:** `?theme=sakura`
 - **Court of Fontaine (Genshin Impact · 45° Isometric Corner):** `?theme=fontaine`
 - **Stardew Valley (Pelican Valley Farm · 45° Isometric Corner):** `?theme=stardew`
+- **Jaina Stormwind (Lofi Study / Stormwind City Canal):** `?theme=stormwind&view=lofi` or `?theme=stormwind&view=town`
 
 ## Local Development
 

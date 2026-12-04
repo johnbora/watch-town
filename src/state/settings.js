@@ -3,7 +3,8 @@ import { THEME_IDS, getTheme } from '../scene/themes.js';
 export const SETTINGS_STORAGE_KEY = 'watch-town-v2-settings-v1';
 
 export const DEFAULT_SETTINGS = Object.freeze({
-  theme: 'pearlescent',   // 'pearlescent' | 'christmas' | 'halloween' | 'sakura'
+  theme: 'pearlescent',   // 'pearlescent' | 'christmas' | 'halloween' | 'sakura' | 'fontaine' | 'stardew' | 'stormwind'
+  stormwindView: 'lofi',  // 'lofi' | 'town' (sub-toggle under Jaina Stormwind theme)
   timeOfNight: 0.45,
   fog: 0.36,
   lampBrightness: 1.0,
@@ -18,15 +19,18 @@ export const DEFAULT_SETTINGS = Object.freeze({
   cameraPreset: 'street',
 });
 
-function getUrlThemeOverride() {
+function getUrlOverrides() {
   try {
     const params = new URLSearchParams(window.location.search);
     const t = params.get('theme');
-    if (t && THEME_IDS.includes(t)) return t;
+    const v = params.get('view');
+    return {
+      theme: t && THEME_IDS.includes(t) ? t : null,
+      view: v === 'lofi' || v === 'town' ? v : null,
+    };
   } catch {
-    // Ignore URL errors
+    return { theme: null, view: null };
   }
-  return null;
 }
 
 function safeLoadSettings() {
@@ -42,13 +46,18 @@ function safeLoadSettings() {
   } catch {
     // Storage blocked
   }
-  const urlTheme = getUrlThemeOverride();
+  const { theme: urlTheme, view: urlView } = getUrlOverrides();
+  if (urlView) merged.stormwindView = urlView;
   if (urlTheme) {
     const t = getTheme(urlTheme);
     merged.theme = t.id;
     merged.weather = t.defaultWeather;
     merged.lampWarmth = t.defaultWarmth;
-    if (t.defaultCamera) merged.cameraPreset = t.defaultCamera;
+    if (t.id === 'stormwind') {
+      merged.cameraPreset = merged.stormwindView === 'town' ? 'street' : 'lofi';
+    } else if (t.defaultCamera) {
+      merged.cameraPreset = t.defaultCamera;
+    }
     if (t.defaultFog != null) merged.fog = t.defaultFog;
   }
   if (!THEME_IDS.includes(merged.theme)) merged.theme = 'pearlescent';

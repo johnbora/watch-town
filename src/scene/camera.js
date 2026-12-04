@@ -27,6 +27,13 @@ const PRESETS = {
     target: new THREE.Vector3(-2.0, 1.5, -2.2),
     fov: 42,
   },
+  lofi: {
+    // Wider cozy interior framing inside Jaina's Stormwind study showing left Alliance banner/ship,
+    // Jaina + Frost Staff, hovering spellbook, Water Elemental, right bookshelf, and live Stormwind outside!
+    pos: new THREE.Vector3(0.28, 5.1, 19.3),
+    target: new THREE.Vector3(0.22, 4.92, 11.4),
+    fov: 44,
+  },
 };
 
 export function createCameraController(camera, domElement, getBartholomewPos) {
@@ -47,6 +54,7 @@ export function createCameraController(camera, domElement, getBartholomewPos) {
   let followMode = false;
   let camTween = null;
   let userDragging = false;
+  let desiredAutoOrbit = 0;
 
   controls.addEventListener('start', () => {
     userDragging = true;
@@ -83,7 +91,16 @@ export function createCameraController(camera, domElement, getBartholomewPos) {
     followMode = false;
     const preset = PRESETS[activePreset] || PRESETS.street;
     const targetFov = preset.fov || 42;
-    const dur = animate && !isReducedMotion() ? 1.05 : 0;
+    const isLofi = activePreset === 'lofi';
+
+    // Keep camera comfortably inside the study walls when in Lofi Study mode
+    controls.autoRotate = !isLofi && !isReducedMotion() && desiredAutoOrbit > 0.01;
+    controls.minAzimuthAngle = isLofi ? -0.35 : -Infinity;
+    controls.maxAzimuthAngle = isLofi ? 0.35 : Infinity;
+    controls.minDistance = isLofi ? 4.5 : 4.2;
+    controls.maxDistance = isLofi ? 10.5 : 62;
+
+    const dur = animate && !isReducedMotion() ? 0.95 : 0;
     if (dur === 0) {
       camera.position.copy(preset.pos);
       controls.target.copy(preset.target);
@@ -102,7 +119,8 @@ export function createCameraController(camera, domElement, getBartholomewPos) {
 
   function setAutoOrbit(speed, animate = true) {
     const s = Math.max(0, Math.min(3, Number(speed) || 0));
-    if (isReducedMotion() || s <= 0.01) {
+    desiredAutoOrbit = s;
+    if (isReducedMotion() || s <= 0.01 || activePreset === 'lofi') {
       controls.autoRotate = false;
       controls.autoRotateSpeed = 0;
       return;

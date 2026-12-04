@@ -11,6 +11,7 @@ import { createCharacters } from './scene/characters.js';
 import { createWeather } from './scene/weather.js';
 import { createCelebrate } from './scene/celebrate.js';
 import { createCameraController } from './scene/camera.js';
+import { createStormwindWorld } from './scene/stormwindLofi.js';
 
 const isReducedMotion = () =>
   window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -30,6 +31,7 @@ let characters = null;
 let weather = null;
 let celebrate = null;
 let cameraCtrl = null;
+let stormwindWorld = null;
 
 function getStoreSnapshot() {
   const state = store.getState();
@@ -65,10 +67,12 @@ if (engine.ok) {
   cameraCtrl = createCameraController(camera, canvas, () =>
     characters.getBartholomewPosition()
   );
+  stormwindWorld = createStormwindWorld(scene);
 
   engine.onTick((dt, elapsed) => {
     cameraCtrl.tick(dt);
     town.tick(elapsed);
+    stormwindWorld.tick(elapsed);
     weather.tick(dt);
     characters.tick(dt);
     celebrate.tick(dt);
@@ -76,7 +80,11 @@ if (engine.ok) {
 
   engine.setPanelOffset(380);
   // Pre-compile all theme shader programs once at startup so switching themes has zero GPU stall!
-  engine.precompileGroups(town.getThemeGroups());
+  engine.precompileGroups([
+    ...town.getThemeGroups(),
+    stormwindWorld.exteriorGroup,
+    stormwindWorld.lofiGroup,
+  ]);
   engine.start();
 } else {
   fallbackEl.hidden = false;
@@ -133,7 +141,7 @@ function applySettings(s, changedKeys = null, animate = true) {
   const all = !changedKeys;
   const has = (k) => all || changedKeys.includes(k);
 
-  if (has('theme')) {
+  if (has('theme') || has('stormwindView')) {
     if (animate && themeVeilEl && !isReducedMotion()) {
       // Quick, silky 160ms frosted veil fade so theme switches feel seamless
       themeVeilEl.classList.add('is-switching');
@@ -142,11 +150,14 @@ function applySettings(s, changedKeys = null, animate = true) {
         themeVeilEl.classList.remove('is-switching');
       }, 170);
     }
-    town.setTheme(s.theme, animate);
-    weather.setTheme(s.theme, animate);
-    marquee.setTheme(s.theme);
-    characters.setTheme(s.theme);
-    celebrate.setTheme(s.theme);
+    if (has('theme')) {
+      town.setTheme(s.theme, animate);
+      weather.setTheme(s.theme, animate);
+      marquee.setTheme(s.theme);
+      characters.setTheme(s.theme);
+      celebrate.setTheme(s.theme);
+    }
+    stormwindWorld.setState(s.theme === 'stormwind', s.stormwindView);
   }
   if (has('timeOfNight')) weather.setTimeOfNight(s.timeOfNight, animate);
   if (has('fog')) weather.setFog(s.fog, animate);

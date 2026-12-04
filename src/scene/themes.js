@@ -1,4 +1,4 @@
-export const THEME_IDS = ['pearlescent', 'christmas', 'halloween', 'sakura', 'fontaine', 'stardew'];
+export const THEME_IDS = ['pearlescent', 'christmas', 'halloween', 'sakura', 'fontaine', 'stardew', 'stormwind'];
 
 export const THEMES = {
   pearlescent: {
@@ -386,6 +386,74 @@ export const THEMES = {
       reelColor: 0xeab94e,   // golden harvest mill wheel
       ticketColor: 0xf5e5bc, // Pelican Valley Fair golden ticket
       watcherIris: 0xb975f5, // glowing purple Stardrop iris!
+    },
+  },
+
+  stormwind: {
+    id: 'stormwind',
+    label: 'Jaina Stormwind',
+    shortLabel: 'Stormwind',
+    tag: 'STORMWIND · MAGE QUARTER',
+    subtitle: 'Kirin Tor Study Ledger',
+    defaultWeather: 'clear',
+    defaultWarmth: 3250,
+    defaultCamera: 'lofi',
+    defaultFog: 0.14,
+    sky: {
+      // Bright golden-afternoon / crisp Azeroth coastal sky matching the Jaina Lofi reference!
+      dusk: [0x2a4f88, 0x6296c9, 0xe8d5a8],
+      mid: [0x2f63a8, 0x6ea8db, 0xf0dfba],
+      dawn: [0x3d73b8, 0x85bce8, 0xf7e6c4],
+      auraA: 0x7ad6ff,
+      auraB: 0xf2d28b,
+      moonColor: 0xfffaf0,
+      moonScale: 1.0,
+    },
+    architecture: {
+      // Iconic WoW Stormwind white cut stone, royal Alliance blue roofs & gilded gold trim
+      theaterBody: 0xe6e2d8, // white-grey Stormwind cut stone
+      leftBldg: 0xded9ce,
+      rightBldg: 0xe3dfd5,
+      extraA: 0xd9d4c9,
+      extraB: 0xe0dcd1,
+      trim: 0xf6f3ec,        // crisp carved limestone trim
+      trimWarm: 0xd4b686,    // warm Elwynn oak timber framing
+      brass: 0xe5be5c,       // Alliance royal gold
+      roadBase: 0x5c6673,    // Stormwind cobblestone plaza
+      sidewalkBase: 0xdcd7cc,// pale cut-stone canal walkway
+      pavementAccent: '#48c8ff',
+    },
+    windows: {
+      off: 0x1b345c,
+      soft: 0x7cb8e8,
+      litA: 0xffe094,        // warm Stormwind tavern/study lantern light
+      litB: 0x74dcff,        // Kirin Tor arcane frost-blue shimmer
+      bright: 0xfff2c2,
+    },
+    marquee: {
+      bgA: '#13264a',        // Alliance royal navy
+      bgB: '#1c3461',
+      borderA: '#e8c05a',    // Alliance gold
+      borderB: '#5fd4ff',    // Frost-mage cyan
+      bravoA: '#fff8e6',
+      bravoB: '#e8c05a',
+      bravoC: '#68dbff',
+    },
+    confetti: [0x1c4b94, 0xe8c05a, 0x5fd4ff, 0xf6f3ec, 0x8c5be8],
+    fireworks: [0x5fd4ff, 0xe8c05a, 0x3b78db, 0xf7f4eb, 0xa878ff],
+    leaves: [0x74dcff, 0xe8c05a, 0xf5ecd6, 0x88c97a],
+    character: {
+      // Alliance Mage / Jaina-inspired Kul Tiran royal navy, frost-white & gold palette
+      coat: 0x163161,        // Kul Tiran royal navy mantle
+      vest: 0xf4f2ed,        // crisp white mage doublet
+      hat: 0x163161,
+      hatBand: 0xe8c05a,     // Alliance gold
+      accent: 0x5fd4ff,      // frost crystal cyan
+      monocleGlow: 0x5fd4ff,
+      dripColor: 0x45c8e8,   // Mini Water Elemental companion!
+      reelColor: 0xe8c05a,   // Alliance gilded crest reel
+      ticketColor: 0xf2e7ce, // Stormwind parchment charter
+      watcherIris: 0x5fd4ff, // Arcane frost-mage eye
     },
   },
 };

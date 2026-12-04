@@ -1134,8 +1134,8 @@ export function createCharacters(scene, camera) {
     w.hatBrim.visible = theme.id !== 'stardew';
     w.strawBrim.visible = theme.id === 'stardew';
     w.sakuraPin.visible = theme.id === 'sakura';
-    w.fontaineRegalia.visible = theme.id === 'fontaine';
-    w.caneHydroGem.visible = theme.id === 'fontaine';
+    w.fontaineRegalia.visible = theme.id === 'fontaine' || theme.id === 'stormwind';
+    w.caneHydroGem.visible = theme.id === 'fontaine' || theme.id === 'stormwind';
     w.stardewFarmer.visible = theme.id === 'stardew';
 
     // Update friends' themed finishes using cached textures (zero needsUpdate recompile!)

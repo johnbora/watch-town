@@ -1570,11 +1570,12 @@ export function createTown(scene) {
     sakuraProps.visible = theme.id === 'sakura';
     fontaineProps.group.visible = theme.id === 'fontaine';
     stardewProps.group.visible = theme.id === 'stardew';
-    // Hide standard road lane dashes on Fontaine roundabout & Stardew farm meadow
-    standardLaneLines.visible = theme.id !== 'fontaine' && theme.id !== 'stardew';
-    // Keep glossy acetate glaze crisp on urban streets, soft on Stardew grass meadow
-    sheenRibbon.visible = theme.id !== 'stardew';
-    roadGlaze.visible = theme.id !== 'stardew';
+    // Hide standard road lane dashes on Fontaine roundabout, Stardew meadow & Stormwind canal
+    standardLaneLines.visible =
+      theme.id !== 'fontaine' && theme.id !== 'stardew' && theme.id !== 'stormwind';
+    // Keep glossy acetate glaze crisp on urban streets, off on Stardew grass & Stormwind canal
+    sheenRibbon.visible = theme.id !== 'stardew' && theme.id !== 'stormwind';
+    roadGlaze.visible = theme.id !== 'stardew' && theme.id !== 'stormwind';
   }
 
   setLitWindows(0, false);

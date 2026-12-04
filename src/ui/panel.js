@@ -40,18 +40,35 @@ export function createPanel({ store, settings, callbacks = {} }) {
   const envContainer = document.getElementById('tab-panel-env');
   const tabBtns = Array.from(document.querySelectorAll('.tab-btn'));
   const themeBtns = Array.from(document.querySelectorAll('[data-theme-pick]'));
+  const swSubtoggleEl = document.getElementById('stormwind-subtoggle');
+  const swViewBtns = Array.from(document.querySelectorAll('[data-sw-view]'));
   const watermarkTagEl = document.getElementById('stage-watermark-tag');
   const subtitleEl = document.getElementById('panel-subtitle');
   const announcerEl = document.getElementById('sr-announcer');
 
-  function syncThemeUI(themeId) {
+  function syncThemeUI(themeId, swView = settings.get().stormwindView) {
     const theme = getTheme(themeId);
     document.documentElement.dataset.theme = theme.id;
     document.title = `Watch Town — ${theme.label}`;
-    if (watermarkTagEl) watermarkTagEl.textContent = theme.tag;
+    if (watermarkTagEl) {
+      watermarkTagEl.textContent =
+        theme.id === 'stormwind'
+          ? swView === 'lofi'
+            ? 'JAINA STORMWIND · LOFI STUDY'
+            : 'STORMWIND CITY · CANAL DISTRICT'
+          : theme.tag;
+    }
     if (subtitleEl) subtitleEl.textContent = theme.subtitle;
     themeBtns.forEach((btn) => {
       const active = btn.dataset.themePick === theme.id;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    });
+    if (swSubtoggleEl) {
+      swSubtoggleEl.hidden = theme.id !== 'stormwind';
+    }
+    swViewBtns.forEach((btn) => {
+      const active = btn.dataset.swView === swView;
       btn.classList.toggle('is-active', active);
       btn.setAttribute('aria-pressed', String(active));
     });
@@ -65,9 +82,15 @@ export function createPanel({ store, settings, callbacks = {} }) {
       const nextTheme = btn.dataset.themePick;
       if (nextTheme === settings.get().theme) return;
       const theme = getTheme(nextTheme);
-      const nextCamera = theme.defaultCamera || 'street';
+      const swView = settings.get().stormwindView || 'lofi';
+      const nextCamera =
+        theme.id === 'stormwind'
+          ? swView === 'town'
+            ? 'street'
+            : 'lofi'
+          : theme.defaultCamera || 'street';
       const nextFog = theme.defaultFog ?? 0.36;
-      syncThemeUI(theme.id);
+      syncThemeUI(theme.id, swView);
       settings.update({
         theme: theme.id,
         weather: theme.defaultWeather,
@@ -75,7 +98,6 @@ export function createPanel({ store, settings, callbacks = {} }) {
         cameraPreset: nextCamera,
         fog: nextFog,
       });
-      // Avoid rebuilding hidden Environment tab DOM synchronously during theme switch!
       if (activeTab === 'env') {
         requestAnimationFrame(() => renderEnvironment());
       } else {
@@ -85,6 +107,8 @@ export function createPanel({ store, settings, callbacks = {} }) {
       try {
         const url = new URL(window.location.href);
         url.searchParams.set('theme', theme.id);
+        if (theme.id === 'stormwind') url.searchParams.set('view', swView);
+        else url.searchParams.delete('view');
         window.history.replaceState({}, '', url);
       } catch {
         // Ignore in sandboxed iframes
@@ -92,7 +116,35 @@ export function createPanel({ store, settings, callbacks = {} }) {
     });
   });
 
-  syncThemeUI(settings.get().theme);
+  swViewBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const nextView = btn.dataset.swView;
+      if (nextView === settings.get().stormwindView && settings.get().theme === 'stormwind') return;
+      const nextCam = nextView === 'lofi' ? 'lofi' : 'street';
+      syncThemeUI('stormwind', nextView);
+      settings.update({
+        theme: 'stormwind',
+        stormwindView: nextView,
+        cameraPreset: nextCam,
+      });
+      if (activeTab === 'env') {
+        requestAnimationFrame(() => renderEnvironment());
+      } else {
+        envDirty = true;
+      }
+      announce(nextView === 'lofi' ? 'Switched to Jaina Lofi Study view' : 'Switched to Stormwind Town view');
+      try {
+        const url = new URL(window.location.href);
+        url.searchParams.set('theme', 'stormwind');
+        url.searchParams.set('view', nextView);
+        window.history.replaceState({}, '', url);
+      } catch {
+        // Ignore in sandboxed iframes
+      }
+    });
+  });
+
+  syncThemeUI(settings.get().theme, settings.get().stormwindView);
 
   let collapsed = false;
   let formMode = null;
