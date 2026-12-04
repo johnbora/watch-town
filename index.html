@@ -10,15 +10,18 @@
     href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Pinyon+Script&display=swap"
     rel="stylesheet"
   />
-  <script type="module" crossorigin src="./assets/index-CxRcyJHm.js"></script>
+  <script type="module" crossorigin src="./assets/index-DBxvhwYU.js"></script>
   <link rel="modulepreload" crossorigin href="./assets/gsap-DdEiTQuA.js">
-  <link rel="modulepreload" crossorigin href="./assets/three-5pQBavCi.js">
-  <link rel="stylesheet" crossorigin href="./assets/index-CtL5Csx7.css">
+  <link rel="modulepreload" crossorigin href="./assets/three-xrBKjxu9.js">
+  <link rel="stylesheet" crossorigin href="./assets/index-BVeaXRB7.css">
 </head>
 <body>
   <div id="app" class="app-shell">
     <main id="scene-container" class="scene-container" aria-label="Watch Town 3D pearlescent night street">
       <canvas id="scene-canvas" class="scene-canvas"></canvas>
+
+      <!-- Ultra-fast subtle cross-fade veil for silky theme transitions -->
+      <div id="theme-veil" class="theme-veil" aria-hidden="true"></div>
 
       <div id="speech-bubble" class="speech-bubble" aria-hidden="true"></div>
 
@@ -90,6 +93,7 @@
         <button type="button" class="theme-pill" data-theme-pick="halloween" aria-pressed="false">Halloween</button>
         <button type="button" class="theme-pill" data-theme-pick="sakura" aria-pressed="false">Sakura</button>
         <button type="button" class="theme-pill" data-theme-pick="fontaine" aria-pressed="false">Fontaine</button>
+        <button type="button" class="theme-pill" data-theme-pick="stardew" aria-pressed="false">Stardew</button>
       </div>
 
       <nav class="panel-tabs" role="tablist" aria-label="Panel sections">
