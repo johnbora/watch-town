@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Watch Town — Pearlescent Evening Ledger</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Pinyon+Script&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <main id="scene-container" class="scene-container" aria-label="Watch Town 3D pearlescent night street">
+      <canvas id="scene-canvas" class="scene-canvas"></canvas>
+
+      <div id="speech-bubble" class="speech-bubble" aria-hidden="true"></div>
+
+      <div class="stage-watermark" aria-hidden="true">
+        <span class="stage-watermark-title">Watch Town</span>
+        <span id="stage-watermark-tag" class="stage-watermark-tag">PEARLESCENT EDITION</span>
+      </div>
+
+      <div id="webgl-fallback" class="webgl-fallback" hidden>
+        <div class="webgl-fallback-card">
+          <h2 class="script-heading">Watch Town</h2>
+          <p class="fallback-subtitle">THE EVENING STREET IS RESTING</p>
+          <p>
+            WebGL could not initialize in this view. Your full watch-time ledger remains
+            interactive in the panel beside this notice, with all progress safely preserved.
+          </p>
+        </div>
+      </div>
+    </main>
+
+    <button
+      id="panel-reopen-btn"
+      class="panel-reopen-btn"
+      type="button"
+      aria-label="Open ledger panel"
+      aria-expanded="false"
+      hidden
+    >
+      <span class="reopen-glyph" aria-hidden="true">‹</span>
+      <span class="reopen-label">Ledger</span>
+    </button>
+
+    <aside
+      id="side-panel"
+      class="side-panel"
+      aria-label="Watch Town ledger and environment controls"
+      data-sheet-state="half"
+    >
+      <button
+        id="sheet-handle"
+        class="sheet-handle"
+        type="button"
+        aria-label="Resize ledger sheet"
+      >
+        <span class="sheet-handle-bar" aria-hidden="true"></span>
+      </button>
+
+      <header class="panel-header">
+        <div class="brand-lockup">
+          <h1 class="wordmark">Watch Town</h1>
+          <p id="panel-subtitle" class="wordmark-sub">Evening Watch Ledger</p>
+        </div>
+        <button
+          id="panel-collapse-btn"
+          class="icon-btn collapse-btn"
+          type="button"
+          title="Collapse panel"
+          aria-label="Collapse side panel"
+          aria-expanded="true"
+        >
+          <span aria-hidden="true">›</span>
+        </button>
+      </header>
+
+      <!-- Holiday Theme Quick Switcher -->
+      <div id="theme-switcher" class="theme-switcher" role="group" aria-label="Holiday street theme">
+        <button type="button" class="theme-pill is-active" data-theme-pick="pearlescent" aria-pressed="true">Pearl</button>
+        <button type="button" class="theme-pill" data-theme-pick="christmas" aria-pressed="false">Christmas</button>
+        <button type="button" class="theme-pill" data-theme-pick="halloween" aria-pressed="false">Halloween</button>
+        <button type="button" class="theme-pill" data-theme-pick="sakura" aria-pressed="false">Sakura</button>
+      </div>
+
+      <nav class="panel-tabs" role="tablist" aria-label="Panel sections">
+        <button
+          id="tab-btn-ledger"
+          class="tab-btn is-active"
+          type="button"
+          role="tab"
+          aria-selected="true"
+          aria-controls="tab-panel-ledger"
+          data-tab="ledger"
+        >
+          Ledger
+        </button>
+        <button
+          id="tab-btn-env"
+          class="tab-btn"
+          type="button"
+          role="tab"
+          aria-selected="false"
+          aria-controls="tab-panel-env"
+          data-tab="env"
+        >
+          Environment
+        </button>
+      </nav>
+
+      <div class="panel-scroll">
+        <section
+          id="tab-panel-ledger"
+          class="tab-panel"
+          role="tabpanel"
+          aria-labelledby="tab-btn-ledger"
+        ></section>
+
+        <section
+          id="tab-panel-env"
+          class="tab-panel"
+          role="tabpanel"
+          aria-labelledby="tab-btn-env"
+          hidden
+        ></section>
+      </div>
+    </aside>
+
+    <div id="sr-announcer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

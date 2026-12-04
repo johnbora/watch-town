@@ -1,0 +1,957 @@
+import * as THREE from 'three';
+import gsap from 'gsap';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import {
+  PEARL_PALETTE,
+  obsidianPearlMat,
+  motherOfPearlMat,
+  champagneBrassMat,
+  acetateGlazeMat,
+  createStreetTextures,
+  createAcetateSheenTexture,
+  createContactShadowTexture,
+} from './materials.js';
+import { getTheme } from './themes.js';
+
+export const TOWN_METRICS = {
+  theaterX: 2.5,
+  facadeZ: -2.7,
+  curbZ: -0.2,
+  sidewalkY: 0.2,
+  walkZ: -1.12,
+  startX: -14.0,
+  doorX: 2.5,
+  benchPos: new THREE.Vector3(-1.45, 0.2, -2.02),
+};
+
+function createPosterTexture(accentHex = '#a8dfd9') {
+  const w = 256;
+  const h = 384;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+
+  // Rich matte archival dark-emerald / obsidian printed paper stock (echoes reference photo!)
+  ctx.fillStyle = '#0f2d22';
+  ctx.fillRect(0, 0, w, h);
+
+  // Fine matte background micro-typography texture
+  ctx.fillStyle = 'rgba(220, 240, 232, 0.14)';
+  ctx.font = '10px Georgia, serif';
+  for (let y = 22; y < h - 18; y += 16) {
+    ctx.fillText('EVENING PROGRAM · WATCH TOWN · ACT I · II · III', 14, y);
+  }
+
+  // Bold editorial cream/white graphic emblem
+  ctx.strokeStyle = '#f2eee6';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(18, 18, w - 36, h - 36);
+
+  ctx.strokeStyle = accentHex;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(w / 2, 74);
+  ctx.lineTo(w - 58, 192);
+  ctx.lineTo(w / 2, 310);
+  ctx.lineTo(58, 192);
+  ctx.closePath();
+  ctx.stroke();
+
+  ctx.fillStyle = '#f8f5ef';
+  ctx.font = 'italic 26px "EB Garamond", Georgia, serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('Now Showing', w / 2, 198);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/**
+ * Holiday Props: Christmas Market (snow eaves, wreaths, Christmas tree, fairy garlands)
+ */
+function buildChristmasProps(tx, fz, matBrass) {
+  const grp = new THREE.Group();
+  grp.name = 'ChristmasProps';
+  grp.visible = false;
+
+  const snowMat = motherOfPearlMat(0xf5f8ff, { roughness: 0.28, clearcoat: 0.72, iridescence: 0.55 });
+  const pineMat = new THREE.MeshStandardMaterial({ color: 0x133824, roughness: 0.78 });
+  const redVelvetMat = new THREE.MeshPhysicalMaterial({ color: 0xb8222e, roughness: 0.42, sheen: 0.8 });
+  const warmGlowMat = new THREE.MeshBasicMaterial({ color: 0xffe49e, toneMapped: false });
+  const redOrbMat = new THREE.MeshPhysicalMaterial({ color: 0xd92b3a, roughness: 0.12, metalness: 0.45, clearcoat: 1.0 });
+  const goldOrbMat = new THREE.MeshPhysicalMaterial({ color: 0xf7cf6e, roughness: 0.14, metalness: 0.82, clearcoat: 1.0 });
+
+  // Snow-blanketed cornice caps on theater & neighbors
+  const snowCaps = [
+    [tx, 7.34, fz - 0.14, 9.5, 0.16, 0.68],
+    [tx, 8.32, fz - 0.14, 6.2, 0.14, 0.64],
+    [tx, 9.31, fz - 0.14, 3.4, 0.14, 0.62],
+    [tx, 4.78, fz + 0.92, 7.7, 0.14, 2.08], // snow blanket atop marquee!
+    [-5.0, 4.7, fz - 0.05, 5.8, 0.18, 0.54],
+    [9.95, 8.76, fz - 0.05, 5.9, 0.18, 0.62],
+    [-10.35, 6.84, fz - 0.08, 5.2, 0.16, 0.5],
+  ];
+  for (const [x, y, z, w, h, d] of snowCaps) {
+    const cap = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 2, 0.06), snowMat);
+    cap.position.set(x, y, z);
+    grp.add(cap);
+  }
+
+  // Evergreen wreaths with crimson bows on theater pilasters & left shop
+  const wreathSpots = [
+    [tx - 3.68, 5.75, fz + 0.18],
+    [tx + 3.68, 5.75, fz + 0.18],
+    [tx - 3.55, 2.95, fz + 0.18],
+    [tx + 3.55, 2.95, fz + 0.18],
+    [-5.0, 3.85, fz + 0.16],
+  ];
+  for (const [wx, wy, wz] of wreathSpots) {
+    const wreath = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.095, 10, 20), pineMat);
+    wreath.position.set(wx, wy, wz);
+    const bow = new THREE.Mesh(new RoundedBoxGeometry(0.24, 0.12, 0.08, 2, 0.02), redVelvetMat);
+    bow.position.set(wx, wy - 0.3, wz + 0.06);
+    grp.add(wreath, bow);
+    for (let k = 0; k < 6; k++) {
+      const a = (k / 6) * Math.PI * 2;
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.036, 8, 6), warmGlowMat);
+      bulb.position.set(wx + Math.cos(a) * 0.32, wy + Math.sin(a) * 0.32, wz + 0.08);
+      grp.add(bulb);
+    }
+  }
+
+  // Tall illuminated Christmas Tree on the sidewalk left of theater
+  const treeX = -2.85;
+  const treeZ = -1.75;
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 0.6, 10), new THREE.MeshStandardMaterial({ color: 0x3b2416, roughness: 0.9 }));
+  trunk.position.set(treeX, 0.5, treeZ);
+  grp.add(trunk);
+
+  const treeTiers = [
+    { y: 1.35, r: 1.05, h: 1.4 },
+    { y: 2.25, r: 0.84, h: 1.25 },
+    { y: 3.05, r: 0.62, h: 1.1 },
+    { y: 3.75, r: 0.4, h: 0.9 },
+  ];
+  treeTiers.forEach((tier, ti) => {
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(tier.r, tier.h, 14), pineMat);
+    cone.position.set(treeX, tier.y, treeZ);
+    grp.add(cone);
+    const orbCount = 6 - ti;
+    for (let j = 0; j < orbCount; j++) {
+      const a = (j / orbCount) * Math.PI * 2 + ti * 0.6;
+      const orb = new THREE.Mesh(
+        new THREE.SphereGeometry(0.075, 10, 8),
+        j % 3 === 0 ? warmGlowMat : j % 2 === 0 ? redOrbMat : goldOrbMat
+      );
+      orb.position.set(
+        treeX + Math.cos(a) * (tier.r * 0.78),
+        tier.y - tier.h * 0.22,
+        treeZ + Math.sin(a) * (tier.r * 0.78)
+      );
+      grp.add(orb);
+    }
+  });
+  const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), warmGlowMat);
+  star.position.set(treeX, 4.35, treeZ);
+  grp.add(star);
+
+  const treeLight = new THREE.PointLight(0xffd27a, 3.2, 7.0, 2);
+  treeLight.position.set(treeX, 2.8, treeZ + 0.8);
+  grp.add(treeLight);
+
+  // Draped festive fairy-light garlands between street lamps along the curb!
+  const lampStartX = -14.0;
+  const lampEndX = 5.8;
+  for (let i = 0; i < 9; i++) {
+    const x0 = lampStartX + ((lampEndX - lampStartX) * i) / 9;
+    const x1 = lampStartX + ((lampEndX - lampStartX) * (i + 1)) / 9;
+    for (let s = 1; s <= 5; s++) {
+      const u = s / 6;
+      const gx = x0 + (x1 - x0) * u;
+      const sag = Math.sin(u * Math.PI) * 0.42;
+      const gy = 2.65 - sag;
+      const fairy = new THREE.Mesh(new THREE.SphereGeometry(0.042, 8, 6), warmGlowMat);
+      fairy.position.set(gx, gy, -0.42);
+      grp.add(fairy);
+    }
+  }
+
+  return grp;
+}
+
+/**
+ * Holiday Props: Halloween Hollow (glowing jack-o'-lanterns, gothic roof spires, spooky lanterns)
+ */
+function buildHalloweenProps(tx, fz) {
+  const grp = new THREE.Group();
+  grp.name = 'HalloweenProps';
+  grp.visible = false;
+
+  const pumpkinMat = new THREE.MeshPhysicalMaterial({
+    color: 0xd96118,
+    roughness: 0.44,
+    clearcoat: 0.35,
+  });
+  const stemMat = new THREE.MeshStandardMaterial({ color: 0x263b1e, roughness: 0.85 });
+  const glowFaceMat = new THREE.MeshBasicMaterial({ color: 0xffb83d, toneMapped: false });
+  const ironMat = obsidianPearlMat(0x120e1a, { metalness: 0.72, roughness: 0.32 });
+  const ectoMat = new THREE.MeshBasicMaterial({ color: 0x7eff89, toneMapped: false });
+
+  function makePumpkin(x, y, z, scale = 1.0) {
+    const p = new THREE.Group();
+    p.position.set(x, y, z);
+    p.scale.setScalar(scale);
+
+    // Ribbed pumpkin lobes
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI;
+      const lobe = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 10), pumpkinMat);
+      lobe.scale.set(0.75, 0.82, 1.0);
+      lobe.rotation.y = a;
+      p.add(lobe);
+    }
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.045, 0.14, 7), stemMat);
+    stem.position.set(0, 0.24, 0);
+    stem.rotation.z = 0.22;
+    p.add(stem);
+
+    // Glowing triangular carved eyes & jagged grin
+    const eyeL = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.075, 3), glowFaceMat);
+    eyeL.position.set(-0.085, 0.055, 0.22);
+    const eyeR = eyeL.clone();
+    eyeR.position.x = 0.085;
+    const grin = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.05, 0.04), glowFaceMat);
+    grin.position.set(0, -0.06, 0.22);
+    p.add(eyeL, eyeR, grin);
+    grp.add(p);
+  }
+
+  // Carved glowing jack-o'-lanterns along theater steps, bench & sidewalk
+  makePumpkin(tx - 2.65, 0.42, fz + 0.52, 1.05);
+  makePumpkin(tx - 2.3, 0.36, fz + 0.82, 0.72);
+  makePumpkin(tx + 2.65, 0.42, fz + 0.52, 1.1);
+  makePumpkin(tx + 2.28, 0.36, fz + 0.85, 0.76);
+  makePumpkin(-0.8, 0.85, -1.96, 0.85); // perched on sidewalk bench!
+  makePumpkin(-4.5, 0.42, -1.75, 1.0);
+  makePumpkin(-8.2, 0.4, -1.7, 0.92);
+
+  // Warm pumpkin-amber bounce light at theater steps
+  const pLight = new THREE.PointLight(0xff8c2b, 3.0, 7.5, 2);
+  pLight.position.set(tx, 1.1, fz + 1.2);
+  grp.add(pLight);
+
+  // Gothic wrought-iron roof spires atop the stepped parapet
+  const spireSpots = [
+    [tx - 4.45, 7.6, fz - 0.1],
+    [tx - 2.8, 8.65, fz - 0.1],
+    [tx, 9.85, fz - 0.1],
+    [tx + 2.8, 8.65, fz - 0.1],
+    [tx + 4.45, 7.6, fz - 0.1],
+  ];
+  for (const [sx, sy, sz] of spireSpots) {
+    const spire = new THREE.Mesh(new THREE.ConeGeometry(0.12, 1.25, 6), ironMat);
+    spire.position.set(sx, sy, sz);
+    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), ectoMat);
+    tip.position.set(sx, sy + 0.66, sz);
+    grp.add(spire, tip);
+  }
+
+  return grp;
+}
+
+/**
+ * Holiday Props: Sakura Hanami (blooming cherry-blossom trees & glowing paper chochin lanterns)
+ */
+function buildSakuraProps(tx, fz) {
+  const grp = new THREE.Group();
+  grp.name = 'SakuraProps';
+  grp.visible = false;
+
+  const barkMat = new THREE.MeshStandardMaterial({ color: 0x2b1d24, roughness: 0.86 });
+  const petalLightMat = motherOfPearlMat(0xffd4e4, { roughness: 0.34, clearcoat: 0.45, iridescence: 0.65 });
+  const petalDeepMat = motherOfPearlMat(0xf59ec0, { roughness: 0.36, clearcoat: 0.4, iridescence: 0.6 });
+  const lanternBodyMat = new THREE.MeshBasicMaterial({ color: 0xffd1dc, toneMapped: false });
+  const lanternCapMat = new THREE.MeshStandardMaterial({ color: 0x241926, roughness: 0.5 });
+
+  function makeSakuraTree(x, z, scale = 1.0, leanDir = 1) {
+    const t = new THREE.Group();
+    t.position.set(x, 0.2, z);
+    t.scale.setScalar(scale);
+
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.24, 2.8, 10), barkMat);
+    trunk.position.set(0, 1.4, 0);
+    trunk.rotation.z = -0.1 * leanDir;
+    t.add(trunk);
+
+    const b1 = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.13, 1.9, 8), barkMat);
+    b1.position.set(0.55 * leanDir, 2.85, 0.15);
+    b1.rotation.z = -0.58 * leanDir;
+    const b2 = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.11, 1.6, 8), barkMat);
+    b2.position.set(-0.45 * leanDir, 2.75, -0.1);
+    b2.rotation.z = 0.52 * leanDir;
+    t.add(b1, b2);
+
+    const puffs = [
+      [0.0, 3.6, 0.0, 0.95],
+      [0.95 * leanDir, 3.45, 0.22, 0.82],
+      [-0.85 * leanDir, 3.3, -0.12, 0.78],
+      [0.45 * leanDir, 4.1, -0.18, 0.72],
+      [-0.3 * leanDir, 3.95, 0.28, 0.68],
+      [1.35 * leanDir, 3.1, 0.1, 0.58],
+    ];
+    puffs.forEach(([px, py, pz, r], idx) => {
+      const puff = new THREE.Mesh(
+        new THREE.IcosahedronGeometry(r, 2),
+        idx % 2 === 0 ? petalLightMat : petalDeepMat
+      );
+      puff.scale.set(1.15, 0.78, 0.95);
+      puff.position.set(px, py, pz);
+      t.add(puff);
+    });
+
+    grp.add(t);
+  }
+
+  // Two blooming sakura trees arching beside the theater & left street
+  makeSakuraTree(-3.0, -1.7, 1.05, 1);
+  makeSakuraTree(7.55, -1.65, 0.98, -1);
+
+  // Glowing hanging paper chochin lanterns along the marquee valance & sidewalk
+  const lanternXs = [tx - 3.2, tx - 1.9, tx - 0.65, tx + 0.65, tx + 1.9, tx + 3.2];
+  for (const lx of lanternXs) {
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.145, 12, 10), lanternBodyMat);
+    body.scale.set(0.88, 1.25, 0.88);
+    body.position.set(lx, 3.08, fz + 1.82);
+    const capTop = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.04, 10), lanternCapMat);
+    capTop.position.set(lx, 3.25, fz + 1.82);
+    const capBot = capTop.clone();
+    capBot.position.y = 2.91;
+    grp.add(body, capTop, capBot);
+  }
+
+  const sakuraLight = new THREE.PointLight(0xffb5ce, 2.8, 8.0, 2);
+  sakuraLight.position.set(-2.5, 3.6, -0.8);
+  grp.add(sakuraLight);
+
+  return grp;
+}
+
+export function createTown(scene) {
+  const group = new THREE.Group();
+  group.name = 'WatchTownWorld';
+  scene.add(group);
+
+  // Theme-mutable PBR Materials
+  const matObsidian = obsidianPearlMat(PEARL_PALETTE.obsidian);
+  const matObsidianPlum = obsidianPearlMat(PEARL_PALETTE.obsidianPlum, { iridescence: 0.78 });
+  const matObsidianTeal = obsidianPearlMat(PEARL_PALETTE.obsidianTeal, { iridescence: 0.74 });
+  const matObsidianSlate = obsidianPearlMat(PEARL_PALETTE.obsidianSlate, { iridescence: 0.65 });
+  const matPearl = motherOfPearlMat(PEARL_PALETTE.nacre);
+  const matPearlWarm = motherOfPearlMat(PEARL_PALETTE.nacreWarm, { iridescence: 0.88 });
+  const matBrass = champagneBrassMat(PEARL_PALETTE.champagne);
+  const matDarkIron = obsidianPearlMat(0x111520, { metalness: 0.68, roughness: 0.28, iridescence: 0.5 });
+
+  // ---------- 1. Two-Layer Matte Pavement + Glossy Acetate/Glass Glaze Overlay ----------
+  const { map: roadColorMap, roughnessMap, bumpMap } = createStreetTextures();
+  const acetateSheenTex = createAcetateSheenTexture();
+
+  // Bottom layer: Tactile matte printed cobblestone/pavement
+  const roadMat = new THREE.MeshPhysicalMaterial({
+    color: 0x161d2e,
+    map: roadColorMap,
+    roughness: 0.84, // deliberately matte beneath the transparent glass sheet!
+    roughnessMap,
+    bumpMap,
+    bumpScale: 0.048,
+    metalness: 0.06,
+    clearcoat: 0.25,
+    clearcoatRoughness: 0.4,
+    iridescence: 0.35,
+  });
+  const road = new THREE.Mesh(new THREE.PlaneGeometry(76, 30), roadMat);
+  road.rotation.x = -Math.PI / 2;
+  road.position.set(0, 0, 6.2);
+  group.add(road);
+
+  // Top layer: Transparent razor-glossy acetate/glass glaze hovering 0.025 units above pavement!
+  // Captures the crisp editorial glass-on-matte-paper optical depth from the reference image!
+  const roadGlazeMat = acetateGlazeMat({
+    opacity: 0.24,
+    roughness: 0.018,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.012,
+  });
+  const roadGlaze = new THREE.Mesh(new THREE.PlaneGeometry(66, 22), roadGlazeMat);
+  roadGlaze.rotation.x = -Math.PI / 2;
+  roadGlaze.position.set(0, 0.025, 5.2);
+  roadGlaze.renderOrder = 2;
+  group.add(roadGlaze);
+
+  // Subtle crisp diagonal glass-sheet specular ribbon sweeping across the foreground pavement
+  const sheenRibbonMat = new THREE.MeshBasicMaterial({
+    map: acetateSheenTex,
+    transparent: true,
+    opacity: 0.28,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const sheenRibbon = new THREE.Mesh(new THREE.PlaneGeometry(34, 10.5), sheenRibbonMat);
+  sheenRibbon.rotation.x = -Math.PI / 2;
+  sheenRibbon.position.set(-1.8, 0.032, 3.8);
+  sheenRibbon.renderOrder = 3;
+  group.add(sheenRibbon);
+
+  // Glistening wet mirror glass puddles along the curb
+  const puddleMat = new THREE.MeshPhysicalMaterial({
+    color: 0x141b2c,
+    roughness: 0.03,
+    metalness: 0.45,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.02,
+    iridescence: 0.95,
+    iridescenceIOR: 1.45,
+    iridescenceThicknessRange: [240, 580],
+    transparent: true,
+    opacity: 0.72,
+  });
+  for (const [px, pz, sx, sz] of [
+    [-11.2, 0.9, 1.5, 0.75],
+    [-4.8, 1.3, 2.0, 0.85],
+    [1.8, 1.0, 2.4, 0.95],
+    [7.4, 1.45, 1.7, 0.7],
+  ]) {
+    const p = new THREE.Mesh(new THREE.CircleGeometry(1, 24), puddleMat);
+    p.rotation.x = -Math.PI / 2;
+    p.position.set(px, 0.015, pz);
+    p.scale.set(sx, sz, 1);
+    group.add(p);
+  }
+
+  // Pearl dashed road lane markings (sitting under the acetate glass glaze!)
+  const dashMat = new THREE.MeshStandardMaterial({
+    color: 0xe6e0f2,
+    roughness: 0.5,
+    emissive: 0x26283a,
+    emissiveIntensity: 0.35,
+  });
+  for (let x = -22; x <= 22; x += 2.6) {
+    const dash = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.012, 0.09), dashMat);
+    dash.position.set(x, 0.008, 3.35);
+    group.add(dash);
+  }
+
+  // Raised beveled pearl-slate sidewalk + clear acetate glaze coat
+  const sidewalkMat = obsidianPearlMat(0x1f2638, { roughness: 0.62, clearcoat: 0.3, iridescence: 0.48 });
+  const sidewalk = new THREE.Mesh(new RoundedBoxGeometry(48, 0.2, 2.52, 2, 0.03), sidewalkMat);
+  sidewalk.position.set(0, 0.1, -1.46);
+  group.add(sidewalk);
+
+  // Subtle thin glossy glass-film glaze along sidewalk top
+  const sidewalkGlaze = new THREE.Mesh(
+    new THREE.PlaneGeometry(46, 2.38),
+    acetateGlazeMat({ opacity: 0.14, iridescence: 0.45 })
+  );
+  sidewalkGlaze.rotation.x = -Math.PI / 2;
+  sidewalkGlaze.position.set(0, 0.206, -1.46);
+  sidewalkGlaze.renderOrder = 2;
+  group.add(sidewalkGlaze);
+
+  const curbTrim = new THREE.Mesh(new RoundedBoxGeometry(48, 0.06, 0.14, 2, 0.02), matPearl);
+  curbTrim.position.set(0, 0.19, -0.25);
+  group.add(curbTrim);
+
+  for (let x = -20; x <= 20; x += 2.2) {
+    const joint = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.008, 2.32), matBrass);
+    joint.position.set(x, 0.203, -1.48);
+    group.add(joint);
+  }
+
+  // ---------- Instanced Windows Registry ----------
+  const windowSpecs = [];
+
+  function addSculptedWindowGrid(cx, baseY, z, cols, rows, dx, dy, w = 0.78, h = 1.12, priority = 0) {
+    const startX = cx - ((cols - 1) * dx) / 2;
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const wx = startX + c * dx;
+        const wy = baseY + r * dy;
+        windowSpecs.push({ x: wx, y: wy, z: z + 0.025, w: w - 0.06, h: h - 0.06, priority });
+
+        const sill = new THREE.Mesh(new RoundedBoxGeometry(w + 0.18, 0.08, 0.16, 2, 0.015), matPearl);
+        sill.position.set(wx, wy - h / 2 - 0.03, z + 0.06);
+        const lintel = new THREE.Mesh(new RoundedBoxGeometry(w + 0.14, 0.07, 0.12, 2, 0.015), matBrass);
+        lintel.position.set(wx, wy + h / 2 + 0.03, z + 0.05);
+        const vMull = new THREE.Mesh(new THREE.BoxGeometry(0.03, h, 0.04), matBrass);
+        vMull.position.set(wx, wy, z + 0.045);
+        const hMull = new THREE.Mesh(new THREE.BoxGeometry(w, 0.03, 0.04), matBrass);
+        hMull.position.set(wx, wy, z + 0.045);
+        group.add(sill, lintel, vMull, hMull);
+      }
+    }
+  }
+
+  // ---------- 2. The Lumina Picture House (Center Theater at x = +2.5) ----------
+  const tx = TOWN_METRICS.theaterX;
+  const fz = TOWN_METRICS.facadeZ;
+  const theaterGroup = new THREE.Group();
+  theaterGroup.name = 'LuminaPictureHouse';
+  group.add(theaterGroup);
+
+  const theaterBody = new THREE.Mesh(new RoundedBoxGeometry(9.2, 6.8, 7.0, 2, 0.06), matObsidianPlum);
+  theaterBody.position.set(tx, 3.6, fz - 3.5);
+  theaterGroup.add(theaterBody);
+
+  const tiers = [
+    { w: 9.4, h: 0.36, y: 7.12, mat: matPearl },
+    { w: 5.9, h: 0.9, y: 7.72, mat: matObsidianSlate },
+    { w: 6.1, h: 0.14, y: 8.2, mat: matBrass },
+    { w: 3.1, h: 1.05, y: 8.65, mat: matObsidianPlum },
+    { w: 3.3, h: 0.14, y: 9.2, mat: matPearl },
+  ];
+  for (const t of tiers) {
+    const m = new THREE.Mesh(new RoundedBoxGeometry(t.w, t.h, 0.56, 2, 0.03), t.mat);
+    m.position.set(tx, t.y, fz - 0.14);
+    theaterGroup.add(m);
+  }
+
+  for (const px of [tx - 4.3, tx - 3.05, tx + 3.05, tx + 4.3]) {
+    const pil = new THREE.Mesh(new RoundedBoxGeometry(0.36, 6.65, 0.28, 2, 0.04), matPearl);
+    pil.position.set(px, 3.52, fz + 0.06);
+    const cap = new THREE.Mesh(new RoundedBoxGeometry(0.48, 0.18, 0.36, 2, 0.02), matBrass);
+    cap.position.set(px, 6.82, fz + 0.08);
+    theaterGroup.add(pil, cap);
+  }
+
+  const clockPos = new THREE.Vector3(tx, 8.48, fz + 0.16);
+  const clockOuter = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.09, 14, 32), matBrass);
+  clockOuter.position.copy(clockPos);
+  const clockPearlRing = new THREE.Mesh(new THREE.TorusGeometry(0.76, 0.045, 10, 32), matPearl);
+  clockPearlRing.position.set(clockPos.x, clockPos.y, clockPos.z - 0.02);
+  theaterGroup.add(clockOuter, clockPearlRing);
+
+  // Three Sculpted Arched Upper Windows
+  const archXs = [tx - 1.85, tx, tx + 1.85];
+  const archTopPanes = [];
+  const archTopGeo = new THREE.CircleGeometry(0.5, 20, 0, Math.PI);
+  const archRingGeo = new THREE.TorusGeometry(0.53, 0.055, 10, 20, Math.PI);
+
+  for (const ax of archXs) {
+    const baseY = 5.15;
+    const jL = new THREE.Mesh(new RoundedBoxGeometry(0.1, 1.02, 0.16, 2, 0.02), matPearl);
+    jL.position.set(ax - 0.53, baseY + 0.51, fz + 0.05);
+    const jR = jL.clone();
+    jR.position.x = ax + 0.53;
+    const sill = new THREE.Mesh(new RoundedBoxGeometry(1.26, 0.1, 0.2, 2, 0.02), matPearl);
+    sill.position.set(ax, baseY - 0.04, fz + 0.07);
+    const archCrown = new THREE.Mesh(archRingGeo, matPearl);
+    archCrown.position.set(ax, baseY + 1.0, fz + 0.06);
+    const keystone = new THREE.Mesh(new RoundedBoxGeometry(0.14, 0.18, 0.16, 2, 0.02), matBrass);
+    keystone.position.set(ax, baseY + 1.54, fz + 0.08);
+    const vMull = new THREE.Mesh(new THREE.BoxGeometry(0.032, 1.48, 0.05), matBrass);
+    vMull.position.set(ax, baseY + 0.74, fz + 0.06);
+    const hMull = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.032, 0.05), matBrass);
+    hMull.position.set(ax, baseY + 0.62, fz + 0.06);
+    theaterGroup.add(jL, jR, sill, archCrown, keystone, vMull, hMull);
+
+    windowSpecs.push({ x: ax, y: baseY + 0.5, z: fz + 0.03, w: 1.0, h: 1.0, priority: 1 });
+    const crownMat = new THREE.MeshBasicMaterial({ color: 0x161b2a, toneMapped: false });
+    const crownMesh = new THREE.Mesh(archTopGeo, crownMat);
+    crownMesh.position.set(ax, baseY + 1.0, fz + 0.03);
+    theaterGroup.add(crownMesh);
+    archTopPanes.push({ winIdx: windowSpecs.length - 1, mat: crownMat });
+  }
+
+  // Wide Beveled Marquee Canopy
+  const marqueeWidth = 7.5;
+  const marqueeHeight = 1.3;
+  const marqueeDepth = 1.95;
+  const marqueeY = 4.06;
+  const marqueeZ = fz + marqueeDepth / 2 - 0.05;
+
+  const marqueeBox = new THREE.Mesh(
+    new RoundedBoxGeometry(marqueeWidth, marqueeHeight, marqueeDepth, 3, 0.1),
+    obsidianPearlMat(0x171b2d, { iridescence: 0.9, clearcoat: 0.9 })
+  );
+  marqueeBox.position.set(tx, marqueeY, marqueeZ);
+  theaterGroup.add(marqueeBox);
+
+  const topRim = new THREE.Mesh(
+    new RoundedBoxGeometry(marqueeWidth + 0.16, 0.11, marqueeDepth + 0.12, 2, 0.03),
+    matBrass
+  );
+  topRim.position.set(tx, marqueeY + marqueeHeight / 2 + 0.03, marqueeZ);
+  const botRim = topRim.clone();
+  botRim.position.y = marqueeY - marqueeHeight / 2 - 0.03;
+  theaterGroup.add(topRim, botRim);
+
+  for (const rx of [tx - 3.35, tx + 3.35]) {
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 1.95, 8), matBrass);
+    rod.position.set(rx, 5.15, fz + 0.85);
+    rod.rotation.x = -0.92;
+    theaterGroup.add(rod);
+  }
+
+  // Scalloped Valance
+  const scallopCount = 12;
+  const scallopSpan = marqueeWidth - 0.26;
+  const scallopR = scallopSpan / (scallopCount * 2);
+  const scallopGeo = new THREE.CylinderGeometry(scallopR, scallopR, 0.08, 14, 1, false, 0, Math.PI);
+  for (let i = 0; i < scallopCount; i++) {
+    const sx = tx - scallopSpan / 2 + scallopR + i * scallopR * 2;
+    const sc = new THREE.Mesh(scallopGeo, i % 2 === 0 ? matPearl : matPearlWarm);
+    sc.rotation.x = Math.PI / 2;
+    sc.rotation.z = Math.PI;
+    sc.position.set(sx, marqueeY - marqueeHeight / 2 - 0.06, marqueeZ + marqueeDepth / 2 - 0.06);
+    theaterGroup.add(sc);
+  }
+
+  const soffitLight = new THREE.PointLight(0xffe6c4, 2.4, 7.0, 2);
+  soffitLight.position.set(tx, marqueeY - 0.85, marqueeZ + 0.1);
+  theaterGroup.add(soffitLight);
+
+  // Grand beveled marble entrance steps
+  const step1 = new THREE.Mesh(new RoundedBoxGeometry(5.8, 0.14, 0.8, 2, 0.025), matPearlWarm);
+  step1.position.set(tx, 0.2 + 0.07, fz + 0.38);
+  const step2 = new THREE.Mesh(new RoundedBoxGeometry(5.2, 0.14, 0.44, 2, 0.025), matPearl);
+  step2.position.set(tx, 0.2 + 0.21, fz + 0.2);
+  theaterGroup.add(step1, step2);
+
+  const lobbyMat = new THREE.MeshBasicMaterial({ color: 0x3b2d34 });
+  const lobbyBack = new THREE.Mesh(new THREE.PlaneGeometry(4.5, 2.4), lobbyMat);
+  lobbyBack.position.set(tx, 0.48 + 1.2, fz - 0.08);
+  theaterGroup.add(lobbyBack);
+
+  // Three Hinged Glass-and-Brass Double Doors
+  const doorPivots = [];
+  const doorCenters = [tx - 1.48, tx, tx + 1.48];
+  const doorLeafW = 0.62;
+  const doorH = 2.26;
+  const doorBaseY = 0.48;
+  const doorGlassMat = new THREE.MeshPhysicalMaterial({
+    color: 0x2c344d,
+    emissive: 0x614e3a,
+    emissiveIntensity: 0.45,
+    roughness: 0.06,
+    metalness: 0.05,
+    clearcoat: 1.0,
+    iridescence: 0.85,
+  });
+
+  for (const dcx of doorCenters) {
+    const topF = new THREE.Mesh(new RoundedBoxGeometry(doorLeafW * 2 + 0.18, 0.1, 0.14, 2, 0.02), matBrass);
+    topF.position.set(dcx, doorBaseY + doorH + 0.05, fz + 0.04);
+    theaterGroup.add(topF);
+
+    const makeLeaf = (side) => {
+      const pivot = new THREE.Group();
+      pivot.position.set(dcx + side * doorLeafW, doorBaseY, fz + 0.03);
+      const dir = -side;
+      const leafFrame = new THREE.Mesh(new RoundedBoxGeometry(doorLeafW - 0.02, doorH, 0.09, 2, 0.015), matObsidian);
+      leafFrame.position.set(dir * (doorLeafW / 2), doorH / 2, 0);
+      const glass = new THREE.Mesh(new THREE.BoxGeometry(doorLeafW - 0.2, 1.05, 0.1), doorGlassMat);
+      glass.position.set(dir * (doorLeafW / 2), 1.56, 0.005);
+      const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.34, 8), matBrass);
+      handle.position.set(dir * (doorLeafW - 0.1), 1.02, 0.07);
+      pivot.add(leafFrame, glass, handle);
+      theaterGroup.add(pivot);
+      return pivot;
+    };
+    doorPivots.push({ leftPivot: makeLeaf(-1), rightPivot: makeLeaf(1) });
+  }
+
+  // Poster Vitrines: Matte Archival Printed Paper behind a Razor-Glossy Acetate Glass Sheet!
+  const posterMat = new THREE.MeshStandardMaterial({
+    map: createPosterTexture('#a8dfd9'),
+    roughness: 0.92, // rich matte printed paper underneath!
+    metalness: 0.0,
+  });
+  const vitrineGlassMat = acetateGlazeMat({ opacity: 0.26, iridescence: 0.6 });
+  const vitrineSheenMat = new THREE.MeshBasicMaterial({
+    map: acetateSheenTex,
+    transparent: true,
+    opacity: 0.48,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+
+  for (const px of [tx - 3.55, tx + 3.55]) {
+    const casing = new THREE.Mesh(new RoundedBoxGeometry(1.06, 1.62, 0.14, 2, 0.025), matBrass);
+    casing.position.set(px, 1.78, fz + 0.07);
+    const posterFace = new THREE.Mesh(new THREE.PlaneGeometry(0.86, 1.4), posterMat);
+    posterFace.position.set(px, 1.78, fz + 0.145);
+    // Physically separated glossy transparent glass/acetate pane hovering in front of the matte poster!
+    const glassPane = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 1.44), vitrineGlassMat);
+    glassPane.position.set(px, 1.78, fz + 0.18);
+    const sheenPane = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 1.44), vitrineSheenMat);
+    sheenPane.position.set(px, 1.78, fz + 0.184);
+    theaterGroup.add(casing, posterFace, glassPane, sheenPane);
+  }
+
+  // Sidewalk Bench
+  const bx = TOWN_METRICS.benchPos.x;
+  const bz = TOWN_METRICS.benchPos.z;
+  const benchShadow = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.9, 0.8),
+    new THREE.MeshBasicMaterial({ map: createContactShadowTexture(), transparent: true, opacity: 0.72, depthWrite: false })
+  );
+  benchShadow.rotation.x = -Math.PI / 2;
+  benchShadow.position.set(bx, 0.205, bz);
+  group.add(benchShadow);
+
+  const benchSeat = new THREE.Mesh(new RoundedBoxGeometry(1.62, 0.08, 0.48, 2, 0.02), matPearl);
+  benchSeat.position.set(bx, 0.2 + 0.42, bz);
+  const benchBack = new THREE.Mesh(new RoundedBoxGeometry(1.62, 0.36, 0.07, 2, 0.02), matPearlWarm);
+  benchBack.position.set(bx, 0.2 + 0.74, bz - 0.2);
+  benchBack.rotation.x = -0.15;
+  group.add(benchSeat, benchBack);
+  for (const lx of [-0.66, 0.66]) {
+    const leg = new THREE.Mesh(new RoundedBoxGeometry(0.08, 0.42, 0.44, 2, 0.02), matDarkIron);
+    leg.position.set(bx + lx, 0.2 + 0.21, bz);
+    group.add(leg);
+  }
+
+  // ---------- 3. Sculpted Neighbor Buildings & Skyline ----------
+  const leftX = -5.0;
+  const leftW = 5.4;
+  const leftH = 4.35;
+  const leftBldg = new THREE.Mesh(new RoundedBoxGeometry(leftW, leftH, 5.9, 2, 0.05), matObsidianTeal);
+  leftBldg.position.set(leftX, leftH / 2 + 0.2, fz - 2.95);
+  const leftCornice = new THREE.Mesh(new RoundedBoxGeometry(leftW + 0.32, 0.3, 0.42, 2, 0.03), matPearl);
+  leftCornice.position.set(leftX, leftH + 0.32, fz - 0.05);
+  group.add(leftBldg, leftCornice);
+
+  for (let sx = leftX - leftW / 2 + 0.38; sx < leftX + leftW / 2 - 0.15; sx += 0.48) {
+    const rib = new THREE.Mesh(new THREE.BoxGeometry(0.05, leftH - 0.2, 0.07), matObsidianSlate);
+    rib.position.set(sx, leftH / 2 + 0.2, fz + 0.02);
+    group.add(rib);
+  }
+  addSculptedWindowGrid(leftX, 2.7, fz, 1, 1, 1, 1, 1.24, 1.38, 2);
+
+  const awning = new THREE.Mesh(new RoundedBoxGeometry(2.4, 0.14, 0.9, 2, 0.03), matPearlWarm);
+  awning.position.set(leftX, 1.65, fz + 0.38);
+  awning.rotation.x = 0.26;
+  group.add(awning);
+
+  const rightX = 9.95;
+  const rightW = 5.5;
+  const rightH = 8.2;
+  const rightBldg = new THREE.Mesh(new RoundedBoxGeometry(rightW, rightH, 6.4, 2, 0.06), matObsidianSlate);
+  rightBldg.position.set(rightX, rightH / 2 + 0.2, fz - 3.2);
+  const rightCornice = new THREE.Mesh(new RoundedBoxGeometry(rightW + 0.36, 0.38, 0.54, 2, 0.04), matPearl);
+  rightCornice.position.set(rightX, rightH + 0.34, fz - 0.05);
+  group.add(rightBldg, rightCornice);
+  addSculptedWindowGrid(rightX, 2.8, fz, 3, 3, 1.5, 2.1, 0.78, 1.16, 2);
+
+  const feLevels = [2.25, 4.35, 6.45];
+  const feZ = fz + 0.38;
+  for (const y of feLevels) {
+    const deck = new THREE.Mesh(new RoundedBoxGeometry(3.6, 0.07, 0.68, 2, 0.015), matDarkIron);
+    deck.position.set(rightX, y, feZ);
+    const topRail = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.04, 0.04), matBrass);
+    topRail.position.set(rightX, y + 0.62, feZ + 0.32);
+    group.add(deck, topRail);
+    for (let bxPos = rightX - 1.72; bxPos <= rightX + 1.75; bxPos += 0.57) {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.62, 6), matDarkIron);
+      post.position.set(bxPos, y + 0.31, feZ + 0.32);
+      group.add(post);
+    }
+  }
+  const stair1 = new THREE.Mesh(new THREE.BoxGeometry(3.45, 0.08, 0.28), matDarkIron);
+  stair1.position.set(rightX, 3.3, feZ + 0.14);
+  stair1.rotation.z = 0.62;
+  const stair2 = new THREE.Mesh(new THREE.BoxGeometry(3.45, 0.08, 0.28), matDarkIron);
+  stair2.position.set(rightX, 5.4, feZ + 0.14);
+  stair2.rotation.z = -0.62;
+  group.add(stair1, stair2);
+
+  const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.82, 1.45, 14), matObsidianPlum);
+  tank.position.set(10.7, rightH + 0.2 + 1.35, fz - 3.6);
+  const tankCap = new THREE.Mesh(new THREE.ConeGeometry(0.9, 0.72, 14), matBrass);
+  tankCap.position.set(10.7, rightH + 0.2 + 2.42, fz - 3.6);
+  group.add(tank, tankCap);
+
+  const extraBuildings = [
+    { x: -10.35, w: 4.9, h: 6.5, d: 5.9, mat: matObsidian, cols: 2, rows: 3, winBaseY: 2.2, dy: 1.65 },
+    { x: -14.95, w: 4.2, h: 5.2, d: 5.6, mat: matObsidianPlum, cols: 2, rows: 2, winBaseY: 2.2, dy: 1.75 },
+    { x: -19.05, w: 4.0, h: 7.1, d: 5.6, mat: matObsidianTeal, cols: 2, rows: 3, winBaseY: 2.3, dy: 1.75 },
+    { x: 15.35, w: 5.1, h: 5.8, d: 5.8, mat: matObsidian, cols: 2, rows: 2, winBaseY: 2.3, dy: 1.85 },
+  ];
+  for (const b of extraBuildings) {
+    const mesh = new THREE.Mesh(new RoundedBoxGeometry(b.w, b.h, b.d, 2, 0.05), b.mat);
+    mesh.position.set(b.x, b.h / 2 + 0.2, fz - b.d / 2);
+    const cap = new THREE.Mesh(new RoundedBoxGeometry(b.w + 0.28, 0.3, 0.42, 2, 0.03), matPearlWarm);
+    cap.position.set(b.x, b.h + 0.32, fz - 0.08);
+    group.add(mesh, cap);
+    addSculptedWindowGrid(b.x, b.winBaseY, fz, b.cols, b.rows, b.w * 0.42, b.dy, 0.74, 1.06, 0);
+  }
+
+  // Misty distant skyline silhouettes
+  const skylineMat = new THREE.MeshLambertMaterial({ color: 0x101626 });
+  for (const [sx, sh, sz, sw, sd] of [
+    [-22, 11, -18, 6, 12],
+    [-14, 13, -22, 5.5, 14],
+    [-6, 10, -20, 6.5, 10],
+    [4, 14, -24, 6, 15],
+    [13, 12, -21, 5.5, 13],
+    [22, 10, -19, 6, 11],
+  ]) {
+    const tower = new THREE.Mesh(new THREE.BoxGeometry(sw, sh, sd), skylineMat);
+    tower.position.set(sx, sh / 2, sz);
+    group.add(tower);
+  }
+
+  // ---------- 4. Holiday Props Groups ----------
+  const christmasProps = buildChristmasProps(tx, fz, matBrass);
+  const halloweenProps = buildHalloweenProps(tx, fz);
+  const sakuraProps = buildSakuraProps(tx, fz);
+  group.add(christmasProps, halloweenProps, sakuraProps);
+
+  // ---------- 5. Instanced Glowing Windows ----------
+  const winCount = windowSpecs.length;
+  const windowsInstanced = new THREE.InstancedMesh(
+    new THREE.PlaneGeometry(1, 1),
+    new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }),
+    winCount
+  );
+  const dummy = new THREE.Object3D();
+  const windowOrder = windowSpecs.map((_, idx) => idx);
+  windowOrder.sort((a, b) => {
+    const pa = windowSpecs[a].priority;
+    const pb = windowSpecs[b].priority;
+    if (pa !== pb) return pb - pa;
+    const ha = Math.sin(a * 12.9898) * 43758.5453;
+    const hb = Math.sin(b * 12.9898) * 43758.5453;
+    return (ha - Math.floor(ha)) - (hb - Math.floor(hb));
+  });
+
+  const colorOff = new THREE.Color(0x161c2c);
+  const colorSoft = new THREE.Color(0x8e8092);
+  const colorLitA = new THREE.Color(0xe6c89c);
+  const colorLitB = new THREE.Color(0xdfb4c6);
+  const colorBright = new THREE.Color(0xffe6bc);
+
+  for (let i = 0; i < winCount; i++) {
+    const spec = windowSpecs[i];
+    dummy.position.set(spec.x, spec.y, spec.z);
+    dummy.scale.set(spec.w, spec.h, 1);
+    dummy.updateMatrix();
+    windowsInstanced.setMatrixAt(i, dummy.matrix);
+    windowsInstanced.setColorAt(i, colorOff);
+  }
+  windowsInstanced.instanceMatrix.needsUpdate = true;
+  if (windowsInstanced.instanceColor) windowsInstanced.instanceColor.needsUpdate = true;
+  group.add(windowsInstanced);
+
+  let lastDoneCount = 0;
+  let lastAllLit = false;
+
+  function setLitWindows(doneCount, allLit = false) {
+    lastDoneCount = doneCount;
+    lastAllLit = allLit;
+    const litTotal = allLit ? winCount : Math.min(winCount, 4 + Math.max(0, doneCount) * 2);
+    for (let rank = 0; rank < winCount; rank++) {
+      const idx = windowOrder[rank];
+      let chosen = colorOff;
+      if (allLit) {
+        chosen = rank % 3 === 0 ? colorBright : rank % 3 === 1 ? colorLitA : colorLitB;
+      } else if (rank < 4) {
+        chosen = colorSoft;
+      } else if (rank < litTotal) {
+        chosen = rank % 2 === 0 ? colorLitA : colorLitB;
+      }
+      windowsInstanced.setColorAt(idx, chosen);
+      for (const ap of archTopPanes) {
+        if (ap.winIdx === idx) ap.mat.color.copy(chosen);
+      }
+    }
+    if (windowsInstanced.instanceColor) windowsInstanced.instanceColor.needsUpdate = true;
+  }
+
+  function tweenColor(targetColor, hex, dur) {
+    const c = new THREE.Color(hex);
+    if (dur <= 0) {
+      targetColor.copy(c);
+      return;
+    }
+    gsap.to(targetColor, { r: c.r, g: c.g, b: c.b, duration: dur, ease: 'power2.out' });
+  }
+
+  function setTheme(themeId, animate = true) {
+    const theme = getTheme(themeId);
+    const dur = animate ? 0.55 : 0;
+    const a = theme.architecture;
+
+    tweenColor(matObsidianPlum.color, a.theaterBody, dur);
+    tweenColor(matObsidianTeal.color, a.leftBldg, dur);
+    tweenColor(matObsidianSlate.color, a.rightBldg, dur);
+    tweenColor(matObsidian.color, a.extraA, dur);
+    tweenColor(matPearl.color, a.trim, dur);
+    tweenColor(matPearlWarm.color, a.trimWarm, dur);
+    tweenColor(matBrass.color, a.brass, dur);
+    tweenColor(roadMat.color, a.roadBase, dur);
+    tweenColor(sidewalkMat.color, a.sidewalkBase, dur);
+
+    // Update poster matte print accent color
+    if (posterMat.map) posterMat.map.dispose();
+    posterMat.map = createPosterTexture(a.pavementAccent);
+    posterMat.needsUpdate = true;
+
+    // Update window color palette and refresh
+    colorOff.setHex(theme.windows.off);
+    colorSoft.setHex(theme.windows.soft);
+    colorLitA.setHex(theme.windows.litA);
+    colorLitB.setHex(theme.windows.litB);
+    colorBright.setHex(theme.windows.bright);
+    setLitWindows(lastDoneCount, lastAllLit);
+
+    // Toggle holiday props groups
+    christmasProps.visible = theme.id === 'christmas';
+    halloweenProps.visible = theme.id === 'halloween';
+    sakuraProps.visible = theme.id === 'sakura';
+  }
+
+  setLitWindows(0, false);
+
+  function setLobbyGlow(bright) {
+    lobbyMat.color.setHex(bright ? 0xf0d6ab : 0x3b2d34);
+    soffitLight.intensity = bright ? 4.4 : 2.4;
+  }
+
+  function setWetRoad(wetness) {
+    const w = Math.max(0, Math.min(1, wetness));
+    // Deepen the acetate-glass specular glaze over the matte pavement when raining!
+    roadGlazeMat.opacity = 0.24 + w * 0.22;
+    sheenRibbonMat.opacity = 0.26 + w * 0.28;
+    puddleMat.opacity = 0.72 + w * 0.26;
+    roadMat.roughness = 0.84 - w * 0.22;
+    roadMat.needsUpdate = true;
+  }
+
+  return {
+    group,
+    roadMat,
+    doors: doorPivots,
+    marqueeMount: {
+      x: tx,
+      y: marqueeY,
+      z: marqueeZ + marqueeDepth / 2 + 0.015,
+      width: marqueeWidth,
+      height: marqueeHeight,
+      depth: marqueeDepth,
+      centerZ: marqueeZ,
+    },
+    clockMount: {
+      x: clockPos.x,
+      y: clockPos.y,
+      z: clockPos.z + 0.06,
+      radius: 0.62,
+    },
+    setLitWindows,
+    setLobbyGlow,
+    setWetRoad,
+    setTheme,
+  };
+}
