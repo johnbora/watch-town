@@ -40,23 +40,23 @@ export function createPanel({ store, settings, callbacks = {} }) {
   const envContainer = document.getElementById('tab-panel-env');
   const tabBtns = Array.from(document.querySelectorAll('.tab-btn'));
   const themeBtns = Array.from(document.querySelectorAll('[data-theme-pick]'));
-  const swSubtoggleEl = document.getElementById('stormwind-subtoggle');
-  const swViewBtns = Array.from(document.querySelectorAll('[data-sw-view]'));
+  const viewModeBtns = Array.from(document.querySelectorAll('[data-view-mode]'));
   const watermarkTagEl = document.getElementById('stage-watermark-tag');
   const subtitleEl = document.getElementById('panel-subtitle');
   const announcerEl = document.getElementById('sr-announcer');
 
-  function syncThemeUI(themeId, swView = settings.get().stormwindView) {
+  function syncThemeUI(themeId, viewMode = settings.get().viewMode) {
     const theme = getTheme(themeId);
     document.documentElement.dataset.theme = theme.id;
+    document.documentElement.dataset.viewMode = viewMode;
     document.title = `Watch Town — ${theme.label}`;
     if (watermarkTagEl) {
       watermarkTagEl.textContent =
-        theme.id === 'stormwind'
-          ? swView === 'lofi'
-            ? 'JAINA STORMWIND · LOFI STUDY'
-            : 'STORMWIND CITY · CANAL DISTRICT'
-          : theme.tag;
+        viewMode === 'lofi'
+          ? `${theme.tag} · LOFI STUDY`
+          : theme.id === 'stormwind'
+            ? 'STORMWIND CITY · CANAL DISTRICT'
+            : theme.tag;
     }
     if (subtitleEl) subtitleEl.textContent = theme.subtitle;
     themeBtns.forEach((btn) => {
@@ -64,11 +64,8 @@ export function createPanel({ store, settings, callbacks = {} }) {
       btn.classList.toggle('is-active', active);
       btn.setAttribute('aria-pressed', String(active));
     });
-    if (swSubtoggleEl) {
-      swSubtoggleEl.hidden = theme.id !== 'stormwind';
-    }
-    swViewBtns.forEach((btn) => {
-      const active = btn.dataset.swView === swView;
+    viewModeBtns.forEach((btn) => {
+      const active = btn.dataset.viewMode === viewMode;
       btn.classList.toggle('is-active', active);
       btn.setAttribute('aria-pressed', String(active));
     });
@@ -82,15 +79,13 @@ export function createPanel({ store, settings, callbacks = {} }) {
       const nextTheme = btn.dataset.themePick;
       if (nextTheme === settings.get().theme) return;
       const theme = getTheme(nextTheme);
-      const swView = settings.get().stormwindView || 'lofi';
+      const currentView = settings.get().viewMode || 'lofi';
       const nextCamera =
-        theme.id === 'stormwind'
-          ? swView === 'town'
-            ? 'street'
-            : 'lofi'
-          : theme.defaultCamera || 'street';
+        theme.defaultCamera && theme.defaultCamera !== 'lofi'
+          ? theme.defaultCamera
+          : 'street';
       const nextFog = theme.defaultFog ?? 0.36;
-      syncThemeUI(theme.id, swView);
+      syncThemeUI(theme.id, currentView);
       settings.update({
         theme: theme.id,
         weather: theme.defaultWeather,
@@ -107,8 +102,7 @@ export function createPanel({ store, settings, callbacks = {} }) {
       try {
         const url = new URL(window.location.href);
         url.searchParams.set('theme', theme.id);
-        if (theme.id === 'stormwind') url.searchParams.set('view', swView);
-        else url.searchParams.delete('view');
+        url.searchParams.set('view', currentView);
         window.history.replaceState({}, '', url);
       } catch {
         // Ignore in sandboxed iframes
@@ -116,26 +110,22 @@ export function createPanel({ store, settings, callbacks = {} }) {
     });
   });
 
-  swViewBtns.forEach((btn) => {
+  viewModeBtns.forEach((btn) => {
     btn.addEventListener('click', () => {
-      const nextView = btn.dataset.swView;
-      if (nextView === settings.get().stormwindView && settings.get().theme === 'stormwind') return;
-      const nextCam = nextView === 'lofi' ? 'lofi' : 'street';
-      syncThemeUI('stormwind', nextView);
-      settings.update({
-        theme: 'stormwind',
-        stormwindView: nextView,
-        cameraPreset: nextCam,
-      });
+      const nextView = btn.dataset.viewMode;
+      const cur = settings.get();
+      if (nextView === cur.viewMode) return;
+      syncThemeUI(cur.theme, nextView);
+      settings.set('viewMode', nextView);
       if (activeTab === 'env') {
         requestAnimationFrame(() => renderEnvironment());
       } else {
         envDirty = true;
       }
-      announce(nextView === 'lofi' ? 'Switched to Jaina Lofi Study view' : 'Switched to Stormwind Town view');
+      announce(nextView === 'lofi' ? 'Switched to Lofi Study view' : 'Switched to 3D Town view');
       try {
         const url = new URL(window.location.href);
-        url.searchParams.set('theme', 'stormwind');
+        url.searchParams.set('theme', cur.theme);
         url.searchParams.set('view', nextView);
         window.history.replaceState({}, '', url);
       } catch {
@@ -144,7 +134,7 @@ export function createPanel({ store, settings, callbacks = {} }) {
     });
   });
 
-  syncThemeUI(settings.get().theme, settings.get().stormwindView);
+  syncThemeUI(settings.get().theme, settings.get().viewMode);
 
   let collapsed = false;
   let formMode = null;
@@ -969,8 +959,14 @@ export function createPanel({ store, settings, callbacks = {} }) {
     envContainer.querySelectorAll('[data-camera-preset]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const preset = btn.dataset.cameraPreset;
-        settings.set('cameraPreset', preset);
-        callbacks.onCameraPreset?.(preset);
+        const cur = settings.get();
+        if (cur.viewMode !== 'town') {
+          syncThemeUI(cur.theme, 'town');
+          settings.update({ viewMode: 'town', cameraPreset: preset });
+        } else {
+          settings.set('cameraPreset', preset);
+          callbacks.onCameraPreset?.(preset);
+        }
         envContainer.querySelectorAll('[data-camera-preset]').forEach((sib) => {
           const active = sib.dataset.cameraPreset === preset;
           sib.classList.toggle('is-active', active);
@@ -985,7 +981,8 @@ export function createPanel({ store, settings, callbacks = {} }) {
     document.getElementById('btn-screenshot')?.addEventListener('click', () => callbacks.onScreenshot?.());
     document.getElementById('btn-reset-env')?.addEventListener('click', () => {
       settings.reset();
-      syncThemeUI(settings.get().theme);
+      const sNow = settings.get();
+      syncThemeUI(sNow.theme, sNow.viewMode);
       renderEnvironment();
       callbacks.onResetEnvironment?.();
     });

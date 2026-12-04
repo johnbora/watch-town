@@ -2,6 +2,7 @@ import gsap from 'gsap';
 import { createStore, selected, dayTotals } from './state/store.js';
 import { createSettings } from './state/settings.js';
 import { createPanel } from './ui/panel.js';
+import { createLofiOverlay } from './ui/lofiOverlay.js';
 import { createRenderer } from './scene/renderer.js';
 import { setPearlSheen } from './scene/materials.js';
 import { createTown } from './scene/town.js';
@@ -18,6 +19,7 @@ const isReducedMotion = () =>
 
 const store = createStore();
 const settings = createSettings();
+const lofiOverlay = createLofiOverlay();
 
 const canvas = document.getElementById('scene-canvas');
 const fallbackEl = document.getElementById('webgl-fallback');
@@ -79,11 +81,10 @@ if (engine.ok) {
   });
 
   engine.setPanelOffset(380);
-  // Pre-compile all theme shader programs once at startup so switching themes has zero GPU stall!
+  // Pre-compile all theme shader programs once at startup so switching themes has zero GPU stall
   engine.precompileGroups([
     ...town.getThemeGroups(),
     stormwindWorld.exteriorGroup,
-    stormwindWorld.lofiGroup,
   ]);
   engine.start();
 } else {
@@ -96,7 +97,7 @@ function takeScreenshot() {
     const dataUrl = engine.capturePNG();
     const a = document.createElement('a');
     a.href = dataUrl;
-    a.download = `watch-town-pearlescent-${store.getState().currentDate}.png`;
+    a.download = `watch-town-${settings.get().theme}-${store.getState().currentDate}.png`;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -113,6 +114,7 @@ const panel = createPanel({
   settings,
   callbacks: {
     onPanelToggle: (isCollapsed) => {
+      lofiOverlay.setPanelCollapsed(isCollapsed);
       if (!engine.ok) return;
       const target = isCollapsed ? 0 : 380;
       gsap.to(panelOffsetProxy, {
@@ -122,7 +124,11 @@ const panel = createPanel({
         onUpdate: () => engine.setPanelOffset(panelOffsetProxy.px),
       });
     },
-    onCameraPreset: (preset) => cameraCtrl?.setPreset(preset, true),
+    onCameraPreset: (preset) => {
+      if (settings.get().viewMode === 'town') {
+        cameraCtrl?.setPreset(preset, true);
+      }
+    },
     onLightsTest: () => lamps?.runLightsTest(),
     onPreviewCelebration: (kind) => {
       if (!celebrate) return;
@@ -137,13 +143,27 @@ const panel = createPanel({
 let veilTimer = null;
 
 function applySettings(s, changedKeys = null, animate = true) {
-  if (!engine.ok) return;
   const all = !changedKeys;
   const has = (k) => all || changedKeys.includes(k);
 
-  if (has('theme') || has('stormwindView')) {
+  // Keep 2.5D Lofi Study overlay synced even if WebGL fallback is active
+  if (has('theme') || has('viewMode') || has('lampMode')) {
+    const snap = getStoreSnapshot();
+    const empty = snap.day.totalCount === 0;
+    const progress = s.lampMode === 'day' ? snap.day.progress : snap.sel?.progress ?? 0;
+    lofiOverlay.setState({
+      visible: s.viewMode === 'lofi',
+      themeId: s.theme,
+      progress,
+      empty,
+    });
+  }
+
+  if (!engine.ok) return;
+
+  if (has('theme') || has('viewMode')) {
     if (animate && themeVeilEl && !isReducedMotion()) {
-      // Quick, silky 160ms frosted veil fade so theme switches feel seamless
+      // Quick, silky 160ms frosted veil fade so theme/view switches feel seamless
       themeVeilEl.classList.add('is-switching');
       if (veilTimer) clearTimeout(veilTimer);
       veilTimer = setTimeout(() => {
@@ -157,8 +177,9 @@ function applySettings(s, changedKeys = null, animate = true) {
       characters.setTheme(s.theme);
       celebrate.setTheme(s.theme);
     }
-    stormwindWorld.setState(s.theme === 'stormwind', s.stormwindView);
+    stormwindWorld.setState(s.theme === 'stormwind');
   }
+
   if (has('timeOfNight')) weather.setTimeOfNight(s.timeOfNight, animate);
   if (has('fog')) weather.setFog(s.fog, animate);
   if (has('lampBrightness')) lamps.setBrightness(s.lampBrightness, animate);
@@ -187,7 +208,14 @@ function applySettings(s, changedKeys = null, animate = true) {
   }
 
   if (has('autoOrbit')) cameraCtrl.setAutoOrbit(s.autoOrbit, animate);
-  if (has('cameraPreset')) cameraCtrl.setPreset(s.cameraPreset, animate);
+
+  if (has('viewMode') || has('theme') || has('cameraPreset')) {
+    if (s.viewMode === 'lofi') {
+      cameraCtrl.setLofiWindowView(s.theme, animate);
+    } else {
+      cameraCtrl.setPreset(s.cameraPreset, animate);
+    }
+  }
 
   if (has('lampMode')) {
     const snap = getStoreSnapshot();
@@ -219,13 +247,25 @@ function handleStoreChange(state, { animate = true } = {}) {
     celebrationTriggered = celebrate.check(prevSnap, nextSnap);
   }
 
+  const empty = day.totalCount === 0;
+  const progress = s.lampMode === 'day' ? day.progress : sel?.progress ?? 0;
+
   if (lamps) {
-    const empty = day.totalCount === 0;
-    const progress = s.lampMode === 'day' ? day.progress : sel?.progress ?? 0;
     const isSwitching =
       prevSnap &&
       (prevSnap.selectedId !== nextSnap.selectedId || prevSnap.dateKey !== nextSnap.dateKey);
     lamps.setProgress(progress, { animate, empty, pulseIfFull: !isSwitching });
+  }
+
+  lofiOverlay.setState({
+    visible: s.viewMode === 'lofi',
+    themeId: s.theme,
+    progress,
+    empty,
+  });
+
+  if (animate && state.lastAction) {
+    lofiOverlay.react(state.lastAction, sel);
   }
 
   if (marquee) marquee.update(sel, { animate });

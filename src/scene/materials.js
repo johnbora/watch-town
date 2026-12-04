@@ -329,3 +329,65 @@ export function createContactShadowTexture() {
   tex.needsUpdate = true;
   return tex;
 }
+
+// =========================================================================
+// ANIME / GAME CEL-SHADED TOON PIPELINE (Fontaine, Stardew, Jaina Stormwind)
+// =========================================================================
+let cachedToonGradient = null;
+
+export function getToonGradientMap() {
+  if (cachedToonGradient) return cachedToonGradient;
+  // Crisp 4-band painterly luminance ramp (shadow -> midtone -> lit -> bright rim)
+  const data = new Uint8Array([
+    88, 88, 88, 255,
+    152, 152, 152, 255,
+    214, 214, 214, 255,
+    255, 255, 255, 255,
+  ]);
+  const tex = new THREE.DataTexture(data, 4, 1, THREE.RGBAFormat);
+  tex.minFilter = THREE.NearestFilter;
+  tex.magFilter = THREE.NearestFilter;
+  tex.generateMipmaps = false;
+  tex.needsUpdate = true;
+  cachedToonGradient = tex;
+  return tex;
+}
+
+export function celToonMat(color, extra = {}) {
+  return new THREE.MeshToonMaterial({
+    color,
+    gradientMap: getToonGradientMap(),
+    ...extra,
+  });
+}
+
+/**
+ * Adds delicate hand-inked architectural contour lines to all major meshes in a group
+ * so cel-shaded game worlds (Fontaine, Stardew, Stormwind) read like crisp vector/anime art.
+ */
+export function addAnimeInkEdges(root, { color = 0x1c2538, threshold = 28, opacity = 0.38 } = {}) {
+  const lineMat = new THREE.LineBasicMaterial({
+    color,
+    transparent: true,
+    opacity,
+    depthWrite: false,
+  });
+  const meshes = [];
+  root.traverse((obj) => {
+    if (obj.isMesh && obj.geometry && !obj.userData.skipInkEdge) {
+      // Skip tiny/emissive/instanced/transparent water overlays
+      if (obj.isInstancedMesh) return;
+      if (obj.material && (obj.material.transparent || obj.material.toneMapped === false)) return;
+      meshes.push(obj);
+    }
+  });
+  for (const mesh of meshes) {
+    const edges = new THREE.EdgesGeometry(mesh.geometry, threshold);
+    const lines = new THREE.LineSegments(edges, lineMat);
+    lines.userData.isInkEdge = true;
+    lines.renderOrder = 2;
+    mesh.add(lines);
+  }
+  return lineMat;
+}
+

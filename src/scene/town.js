@@ -7,6 +7,8 @@ import {
   motherOfPearlMat,
   champagneBrassMat,
   acetateGlazeMat,
+  celToonMat,
+  addAnimeInkEdges,
   createStreetTextures,
   createAcetateSheenTexture,
   createContactShadowTexture,
@@ -353,11 +355,11 @@ function buildFontaineProps(tx, fz, matBrass) {
   grp.name = 'FontaineDistrictProps';
   grp.visible = false;
 
-  const limestoneMat = motherOfPearlMat(0xe5dfd4, { roughness: 0.42, clearcoat: 0.25, iridescence: 0.25 });
-  const porcelainMat = motherOfPearlMat(0xf7f5f0, { roughness: 0.24, clearcoat: 0.65, iridescence: 0.4 });
-  const mansardBlueMat = obsidianPearlMat(0x163160, { roughness: 0.28, metalness: 0.28, clearcoat: 0.78, iridescence: 0.65 });
-  const crimsonMat = new THREE.MeshPhysicalMaterial({ color: 0xc92032, roughness: 0.44, sheen: 0.85, side: THREE.DoubleSide });
-  const sapphireBannerMat = new THREE.MeshPhysicalMaterial({ color: 0x19428a, roughness: 0.42, sheen: 0.85, side: THREE.DoubleSide });
+  const limestoneMat = celToonMat(0xebe5da);
+  const porcelainMat = celToonMat(0xf8f6f0);
+  const mansardBlueMat = celToonMat(0x1f437d);
+  const crimsonMat = celToonMat(0xd12638, { side: THREE.DoubleSide });
+  const sapphireBannerMat = celToonMat(0x1f4f9e, { side: THREE.DoubleSide });
   const hydroWaterMat = new THREE.MeshPhysicalMaterial({
     color: 0x3ad4ff,
     emissive: 0x1e8ec4,
@@ -611,6 +613,9 @@ function buildFontaineProps(tx, fz, matBrass) {
   foamRing.position.set(-16.6, 0.06, -11.4);
   grp.add(cliff, waterfall, foamRing);
 
+  // Add crisp Genshin-style anime ink contour edges to Fontaine architecture!
+  addAnimeInkEdges(grp, { color: 0x1c2b4a, threshold: 26, opacity: 0.36 });
+
   return {
     group: grp,
     animate(elapsed) {
@@ -638,28 +643,23 @@ function buildStardewProps(tx, fz, matBrass) {
   grp.name = 'StardewValleyProps';
   grp.visible = false;
 
-  // Crisp, clean architectural matte-satin Stardew materials (almost vector-like clarity!)
-  const cedarRoofMat = new THREE.MeshStandardMaterial({ color: 0x6b3f2b, roughness: 0.72, metalness: 0.04 });
-  const honeyWoodMat = new THREE.MeshStandardMaterial({ color: 0xc98c4c, roughness: 0.66, metalness: 0.02 });
-  const darkTimberMat = new THREE.MeshStandardMaterial({ color: 0x4d3020, roughness: 0.78 });
-  const ivoryTrimMat = new THREE.MeshStandardMaterial({ color: 0xf7efe0, roughness: 0.52 });
-  const barnRedMat = new THREE.MeshStandardMaterial({ color: 0xa6352c, roughness: 0.68 });
-  const stoneMat = new THREE.MeshStandardMaterial({ color: 0x9e9a92, roughness: 0.78 });
-  const copperRoofMat = new THREE.MeshPhysicalMaterial({ color: 0x458074, roughness: 0.36, metalness: 0.35, clearcoat: 0.35 });
-  const soilMat = new THREE.MeshStandardMaterial({ color: 0x4f3322, roughness: 0.92 });
-  const leafMat = new THREE.MeshStandardMaterial({ color: 0x498a3c, roughness: 0.58 });
-  const brightLeafMat = new THREE.MeshStandardMaterial({ color: 0x6cb84d, roughness: 0.52 });
-  const pumpkinMat = new THREE.MeshPhysicalMaterial({ color: 0xe88024, roughness: 0.38, clearcoat: 0.35 });
-  const wheatMat = new THREE.MeshStandardMaterial({ color: 0xf0c24c, roughness: 0.55 });
-  const berryMat = new THREE.MeshPhysicalMaterial({ color: 0xd92b3a, roughness: 0.25, clearcoat: 0.7 });
-  const starfruitMat = new THREE.MeshStandardMaterial({
-    color: 0xffd24c,
-    emissive: 0x8f6212,
-    emissiveIntensity: 0.45,
-    roughness: 0.28,
-  });
-  const canvasSailMat = new THREE.MeshStandardMaterial({ color: 0xfaf3e3, roughness: 0.68, side: THREE.DoubleSide });
-  const meadowPatchMat = new THREE.MeshStandardMaterial({ color: 0x4f7d3f, roughness: 0.9 });
+  // Crisp 4-band Cel/Toon Stardew Valley palette (Ghibli / illustrated game aesthetic!)
+  const cedarRoofMat = celToonMat(0x75452f);
+  const honeyWoodMat = celToonMat(0xd49654);
+  const darkTimberMat = celToonMat(0x523422);
+  const ivoryTrimMat = celToonMat(0xf8f0e2);
+  const barnRedMat = celToonMat(0xb53c32);
+  const stoneMat = celToonMat(0xa8a39a);
+  const copperRoofMat = celToonMat(0x4a8f82);
+  const soilMat = celToonMat(0x573826);
+  const leafMat = celToonMat(0x4f9641);
+  const brightLeafMat = celToonMat(0x72c452);
+  const pumpkinMat = celToonMat(0xf08829);
+  const wheatMat = celToonMat(0xf5c852);
+  const berryMat = celToonMat(0xe03242);
+  const starfruitMat = celToonMat(0xffd654, { emissive: 0x7d5610, emissiveIntensity: 0.35 });
+  const canvasSailMat = celToonMat(0xfbf5e6, { side: THREE.DoubleSide });
+  const meadowPatchMat = celToonMat(0x588a46);
 
   // Helper: 5-pointed star ExtrudeGeometry for Junimo Star crest & Starfruit!
   function makeStarGeometry(outerR, innerR, depth) {
@@ -948,13 +948,15 @@ function buildStardewProps(tx, fz, matBrass) {
   const ffDummy = new THREE.Object3D();
   grp.add(fireflyMesh);
 
-  // Cast soft shadows cleanly from Stardew farm structures
+  // Cast soft shadows & add warm brown hand-inked Ghibli contour lines across Stardew farm!
   grp.traverse((obj) => {
     if (obj.isMesh && obj !== meadowBase && obj !== fireflyMesh) {
       obj.castShadow = true;
       obj.receiveShadow = true;
     }
   });
+  meadowBase.userData.skipInkEdge = true;
+  addAnimeInkEdges(grp, { color: 0x3b2619, threshold: 26, opacity: 0.38 });
 
   return {
     group: grp,
@@ -1455,11 +1457,25 @@ export function createTown(scene) {
   const stardewProps = buildStardewProps(tx, fz, matBrass);
   group.add(christmasProps, halloweenProps, sakuraProps, fontaineProps.group, stardewProps.group);
 
-  // Enable clean architectural soft shadow casting on main buildings
+  // Enable clean architectural soft shadow casting on main buildings + Split-Style Ink Edges
   [theaterBody, leftBldg, rightBldg, marqueeBox].forEach((m) => {
     m.castShadow = true;
     m.receiveShadow = true;
   });
+  const sharedInkEdgeMat = new THREE.LineBasicMaterial({
+    color: 0x242e42,
+    transparent: true,
+    opacity: 0.34,
+    depthWrite: false,
+  });
+  const sharedInkLines = [];
+  for (const m of [theaterBody, leftBldg, rightBldg, marqueeBox]) {
+    const ln = new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry, 26), sharedInkEdgeMat);
+    ln.visible = false;
+    ln.renderOrder = 2;
+    m.add(ln);
+    sharedInkLines.push(ln);
+  }
 
   // ---------- 5. Instanced Glowing Windows ----------
   const winCount = windowSpecs.length;
@@ -1576,6 +1592,15 @@ export function createTown(scene) {
     // Keep glossy acetate glaze crisp on urban streets, off on Stardew grass & Stormwind canal
     sheenRibbon.visible = theme.id !== 'stardew' && theme.id !== 'stormwind';
     roadGlaze.visible = theme.id !== 'stardew' && theme.id !== 'stormwind';
+
+    // Split Style by World: crisp ink edges & cel matte feel on game worlds, glossy PBR iridescence on Pearl/Holiday
+    const isCelWorld = theme.id === 'fontaine' || theme.id === 'stardew' || theme.id === 'stormwind';
+    sharedInkEdgeMat.color.setHex(theme.id === 'stardew' ? 0x3b2619 : 0x202d45);
+    for (const ln of sharedInkLines) ln.visible = isCelWorld;
+    matObsidianPlum.iridescence = isCelWorld ? 0.06 : 0.78;
+    matObsidianTeal.iridescence = isCelWorld ? 0.06 : 0.74;
+    matObsidianSlate.iridescence = isCelWorld ? 0.06 : 0.65;
+    matPearl.iridescence = isCelWorld ? 0.08 : 0.92;
   }
 
   setLitWindows(0, false);

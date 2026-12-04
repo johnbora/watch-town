@@ -146,6 +146,114 @@ button {
   touch-action: none;
 }
 
+/* ---------- 2.5D Painterly Lofi Study Overlay ---------- */
+
+.lofi-stage {
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  right: var(--panel-w);
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+  transition: right 0.34s cubic-bezier(0.45, 0, 0.55, 1);
+}
+
+.lofi-stage.is-panel-collapsed {
+  right: 0;
+}
+
+.lofi-stage[hidden] {
+  display: none;
+}
+
+.lofi-room-wrap {
+  position: absolute;
+  inset: -14px;
+  will-change: transform;
+}
+
+.lofi-room-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 48%;
+  display: block;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.lofi-progress-aura {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  opacity: 0.45;
+  transition: opacity 0.65s ease;
+  background:
+    radial-gradient(ellipse 46% 36% at 44% 82%, var(--lofi-aura-primary, rgba(234, 212, 164, 0.36)), transparent 70%),
+    radial-gradient(ellipse 30% 26% at 28% 64%, var(--lofi-aura-secondary, rgba(168, 223, 217, 0.26)), transparent 68%);
+}
+
+.lofi-fx-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.lofi-sleep-veil {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 42%, rgba(8, 12, 24, 0.14), rgba(6, 9, 18, 0.52));
+  opacity: 0;
+  transition: opacity 0.7s ease;
+}
+
+.lofi-sleep-veil.is-sleeping {
+  opacity: 1;
+}
+
+.lofi-toast {
+  position: absolute;
+  left: 36%;
+  top: 56%;
+  transform: translate(-50%, -50%);
+  padding: 5px 15px 6px;
+  background: linear-gradient(135deg, rgba(18, 24, 38, 0.88), rgba(28, 34, 52, 0.86));
+  color: var(--cream);
+  border: 1px solid var(--toast-accent, rgba(234, 212, 164, 0.78));
+  border-radius: 999px;
+  font-family: var(--font-body);
+  font-style: italic;
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  box-shadow:
+    0 10px 26px rgba(4, 7, 15, 0.55),
+    0 0 20px rgba(178, 226, 221, 0.28);
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+.lofi-toast.is-bravo {
+  background: var(--pearl-grad);
+  color: #111522;
+  border-color: #ffffff;
+  font-family: var(--font-script);
+  font-style: normal;
+  font-size: 26px;
+  padding: 2px 18px 4px;
+}
+
+html[data-view-mode="lofi"] .speech-bubble {
+  display: none !important;
+}
+
 .theme-veil {
   position: absolute;
   inset: 0;
@@ -185,8 +293,10 @@ button {
 .stage-watermark-tag {
   font-size: 9.5px;
   letter-spacing: 0.24em;
-  color: rgba(245, 240, 255, 0.86);
-  text-shadow: 0 1px 8px rgba(8, 12, 22, 0.92), 0 0 3px rgba(8, 12, 22, 0.9);
+  color: rgba(248, 244, 255, 0.94);
+  text-shadow:
+    0 1px 10px rgba(6, 10, 20, 0.96),
+    0 0 4px rgba(6, 10, 20, 0.95);
 }
 
 /* ---------- Bartholomew Speech Bubble ---------- */
@@ -476,35 +586,32 @@ button {
 
 .theme-pill.is-active {
   background: var(--pearl-grad);
-  color: #111522;
-  border-color: rgba(255, 255, 255, 0.72);
-  font-weight: 600;
+  color: #0b0f1c;
+  border-color: rgba(255, 255, 255, 0.82);
+  font-weight: 700;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.35);
 }
 
-/* ---------- Jaina Stormwind Lofi / Town Sub-Toggle ---------- */
+/* ---------- Universal Lofi Study / Town View Toggle ---------- */
 
-.stormwind-subtoggle {
+.view-mode-toggle {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 6px;
   padding: 6px 14px 8px;
   border-bottom: 1px solid var(--rule);
-  background: linear-gradient(90deg, rgba(22, 49, 97, 0.45), rgba(32, 54, 96, 0.35));
+  background: rgba(10, 14, 24, 0.42);
   flex-shrink: 0;
-}
-
-.stormwind-subtoggle[hidden] {
-  display: none;
 }
 
 .subtoggle-btn {
   padding: 5px 8px;
-  background: rgba(12, 22, 44, 0.65);
-  border: 1px solid rgba(232, 192, 90, 0.34);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--rule-strong);
   border-radius: 6px;
-  color: rgba(244, 240, 249, 0.82);
-  font-size: 12px;
-  letter-spacing: 0.08em;
+  color: rgba(244, 240, 249, 0.84);
+  font-size: 11.5px;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
 }
@@ -516,9 +623,10 @@ button {
 
 .subtoggle-btn.is-active {
   background: var(--pearl-grad);
-  color: #11192c;
-  border-color: rgba(255, 255, 255, 0.8);
-  font-weight: 600;
+  color: #0b0f1c;
+  border-color: rgba(255, 255, 255, 0.85);
+  font-weight: 700;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.35);
 }
 
 /* ---------- Tabs ---------- */
@@ -1457,6 +1565,10 @@ button {
 /* ---------- Mobile Bottom Sheet (< 760px) ---------- */
 
 @media (max-width: 760px) {
+  .lofi-stage {
+    right: 0;
+  }
+
   .webgl-fallback {
     padding-right: 24px;
     padding-bottom: 120px;
