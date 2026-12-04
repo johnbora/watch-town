@@ -505,53 +505,75 @@ function buildFontaineProps(tx, fz, matBrass) {
     grp.add(wingBanner);
   });
 
-  // 3. Central Tiered Fountain of Lucine in the Foreground Isometric Courtyard!
-  const fx = -1.6;
-  const fzPlaza = 5.4;
+  // 3. Central Tiered Fountain of Lucine in the Foreground Isometric Courtyard
+  // Positioned cleanly clear of the theater marquee & aligned with the Fontaine roundabout centerlines!
+  const fx = -4.2;
+  const fzPlaza = 5.6;
 
   // Radial marble & brass compass mosaic inlaid under the acetate glass pavement
-  const mosaicRing = new THREE.Mesh(new THREE.RingGeometry(2.65, 3.35, 32), matBrass);
+  const mosaicRing = new THREE.Mesh(new THREE.RingGeometry(2.45, 3.1, 32), matBrass);
   mosaicRing.rotation.x = -Math.PI / 2;
   mosaicRing.position.set(fx, 0.018, fzPlaza);
-  const mosaicBase = new THREE.Mesh(new THREE.CircleGeometry(2.65, 32), porcelainMat);
+  const mosaicBase = new THREE.Mesh(new THREE.CircleGeometry(2.45, 32), porcelainMat);
   mosaicBase.rotation.x = -Math.PI / 2;
   mosaicBase.position.set(fx, 0.016, fzPlaza);
   grp.add(mosaicBase, mosaicRing);
 
   // Octagonal carved marble fountain rim + shimmering Hydro water pool
-  const outerRim = new THREE.Mesh(new THREE.CylinderGeometry(2.35, 2.55, 0.56, 8), porcelainMat);
-  outerRim.position.set(fx, 0.28, fzPlaza);
-  const rimTrim = new THREE.Mesh(new THREE.TorusGeometry(2.35, 0.08, 8, 8), matBrass);
+  const outerRim = new THREE.Mesh(new THREE.CylinderGeometry(2.15, 2.35, 0.52, 8), porcelainMat);
+  outerRim.position.set(fx, 0.26, fzPlaza);
+  const rimTrim = new THREE.Mesh(new THREE.TorusGeometry(2.15, 0.075, 8, 8), matBrass);
   rimTrim.rotation.x = Math.PI / 2;
-  rimTrim.position.set(fx, 0.56, fzPlaza);
-  const poolWater = new THREE.Mesh(new THREE.CircleGeometry(2.2, 24), hydroWaterMat);
+  rimTrim.position.set(fx, 0.52, fzPlaza);
+  const poolWater = new THREE.Mesh(new THREE.CircleGeometry(2.02, 24), hydroWaterMat);
   poolWater.rotation.x = -Math.PI / 2;
-  poolWater.position.set(fx, 0.48, fzPlaza);
+  poolWater.position.set(fx, 0.45, fzPlaza);
 
-  // Two sculptural marble water tiers + glowing Hydro crown
-  const ped1 = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.62, 1.35, 16), limestoneMat);
-  ped1.position.set(fx, 0.95, fzPlaza);
-  const bowl1 = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 0.55, 0.32, 16), porcelainMat);
-  bowl1.position.set(fx, 1.68, fzPlaza);
-  const water1 = new THREE.Mesh(new THREE.CircleGeometry(1.18, 20), hydroWaterMat);
+  // Two sculptural marble water tiers + glowing Hydro crown (proportioned cleanly below marquee height)
+  const ped1 = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.56, 1.05, 16), limestoneMat);
+  ped1.position.set(fx, 0.82, fzPlaza);
+  const bowl1 = new THREE.Mesh(new THREE.CylinderGeometry(1.18, 0.5, 0.28, 16), porcelainMat);
+  bowl1.position.set(fx, 1.4, fzPlaza);
+  const water1 = new THREE.Mesh(new THREE.CircleGeometry(1.06, 20), hydroWaterMat);
   water1.rotation.x = -Math.PI / 2;
-  water1.position.set(fx, 1.85, fzPlaza);
+  water1.position.set(fx, 1.55, fzPlaza);
 
-  const ped2 = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.36, 1.05, 14), limestoneMat);
-  ped2.position.set(fx, 2.35, fzPlaza);
-  const bowl2 = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.28, 0.24, 14), matBrass);
-  bowl2.position.set(fx, 2.9, fzPlaza);
+  const ped2 = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.32, 0.82, 14), limestoneMat);
+  ped2.position.set(fx, 1.96, fzPlaza);
+  const bowl2 = new THREE.Mesh(new THREE.CylinderGeometry(0.64, 0.26, 0.2, 14), matBrass);
+  bowl2.position.set(fx, 2.4, fzPlaza);
 
-  // Shimmering animated Hydro water-spires & ripple ring
-  const jetSpire = new THREE.Mesh(new THREE.ConeGeometry(0.28, 1.15, 12), hydroGlowMat);
-  jetSpire.position.set(fx, 3.55, fzPlaza);
-  const rippleRing = new THREE.Mesh(new THREE.TorusGeometry(1.55, 0.035, 8, 28), hydroGlowMat);
+  // Shimmering animated Hydro water-spire & ripple ring
+  const jetSpire = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.86, 12), hydroGlowMat);
+  jetSpire.position.set(fx, 2.9, fzPlaza);
+  const rippleRing = new THREE.Mesh(new THREE.TorusGeometry(1.42, 0.032, 8, 28), hydroGlowMat);
   rippleRing.rotation.x = Math.PI / 2;
-  rippleRing.position.set(fx, 0.52, fzPlaza);
+  rippleRing.position.set(fx, 0.49, fzPlaza);
 
-  const fountainLight = new THREE.PointLight(0x4ad8ff, 4.2, 10.5, 2);
-  fountainLight.position.set(fx, 2.5, fzPlaza);
+  const fountainLight = new THREE.PointLight(0x4ad8ff, 4.0, 10.5, 2);
+  fountainLight.position.set(fx, 2.2, fzPlaza);
   grp.add(outerRim, rimTrim, poolWater, ped1, bowl1, water1, ped2, bowl2, jetSpire, rippleRing, fountainLight);
+
+  // Fontaine Roundabout Street Lane Lines aligned directly to the center of the fountain (z = 5.6, x = -4.2)
+  const fontaineDashMat = new THREE.MeshStandardMaterial({
+    color: 0xf4f0ea,
+    roughness: 0.45,
+    emissive: 0x3b6a9c,
+    emissiveIntensity: 0.45,
+  });
+  // Horizontal boulevard centerline aligned to fzPlaza (skipping fountain compass ring)
+  for (let x = -22; x <= 6.2; x += 2.4) {
+    if (Math.abs(x - fx) < 3.45) continue;
+    const dash = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.014, 0.1), fontaineDashMat);
+    dash.position.set(x, 0.014, fzPlaza);
+    grp.add(dash);
+  }
+  // Perpendicular street centerline aligned to fx running from fountain toward the foreground
+  for (let z = fzPlaza + 3.8; z <= 16.5; z += 2.4) {
+    const dash = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.014, 1.25), fontaineDashMat);
+    dash.position.set(fx, 0.014, z);
+    grp.add(dash);
+  }
 
   // 4. Iconic Elevated Fontaine Aqueduct & Cascading Cliff Waterfall in Background!
   const aqZ = -13.5;
@@ -693,7 +715,8 @@ export function createTown(scene) {
     group.add(p);
   }
 
-  // Pearl dashed road lane markings (sitting under the acetate glass glaze!)
+  // Pearl dashed road lane markings (hidden in Fontaine mode where roundabout lane lines align to the fountain center!)
+  const standardLaneLines = new THREE.Group();
   const dashMat = new THREE.MeshStandardMaterial({
     color: 0xe6e0f2,
     roughness: 0.5,
@@ -703,8 +726,9 @@ export function createTown(scene) {
   for (let x = -22; x <= 22; x += 2.6) {
     const dash = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.012, 0.09), dashMat);
     dash.position.set(x, 0.008, 3.35);
-    group.add(dash);
+    standardLaneLines.add(dash);
   }
+  group.add(standardLaneLines);
 
   // Raised beveled pearl-slate sidewalk + clear acetate glaze coat
   const sidewalkMat = obsidianPearlMat(0x1f2638, { roughness: 0.62, clearcoat: 0.3, iridescence: 0.48 });
@@ -1176,6 +1200,7 @@ export function createTown(scene) {
     halloweenProps.visible = theme.id === 'halloween';
     sakuraProps.visible = theme.id === 'sakura';
     fontaineProps.group.visible = theme.id === 'fontaine';
+    standardLaneLines.visible = theme.id !== 'fontaine';
   }
 
   setLitWindows(0, false);
