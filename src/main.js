@@ -12,7 +12,7 @@ import { createCharacters } from './scene/characters.js';
 import { createWeather } from './scene/weather.js';
 import { createCelebrate } from './scene/celebrate.js';
 import { createCameraController } from './scene/camera.js';
-import { createStormwindWorld } from './scene/stormwindLofi.js';
+import { createStormwindViaduct } from './scene/stormwindViaduct.js';
 
 const isReducedMotion = () =>
   window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -33,7 +33,7 @@ let characters = null;
 let weather = null;
 let celebrate = null;
 let cameraCtrl = null;
-let stormwindWorld = null;
+let stormwindViaduct = null;
 
 function getStoreSnapshot() {
   const state = store.getState();
@@ -59,6 +59,7 @@ if (engine.ok) {
   lamps = createLamps(scene);
   marquee = createMarquee(scene, town);
   characters = createCharacters(scene, camera);
+  stormwindViaduct = createStormwindViaduct(scene);
   celebrate = createCelebrate({
     scene,
     town,
@@ -67,25 +68,26 @@ if (engine.ok) {
     getStateSnapshot: getStoreSnapshot,
   });
   cameraCtrl = createCameraController(camera, canvas, () =>
-    characters.getBartholomewPosition()
+    settings.get().theme === 'stormwind'
+      ? stormwindViaduct.getHeroPosition()
+      : characters.getBartholomewPosition()
   );
-  stormwindWorld = createStormwindWorld(scene);
 
   engine.onTick((dt, elapsed) => {
     cameraCtrl.tick(dt);
-    town.tick(elapsed);
-    stormwindWorld.tick(elapsed);
+    if (settings.get().theme === 'stormwind') {
+      stormwindViaduct.tick(dt, elapsed);
+    } else {
+      town.tick(elapsed);
+      characters.tick(dt);
+    }
     weather.tick(dt);
-    characters.tick(dt);
     celebrate.tick(dt);
   });
 
   engine.setPanelOffset(380);
-  // Pre-compile all theme shader programs once at startup so switching themes has zero GPU stall
-  engine.precompileGroups([
-    ...town.getThemeGroups(),
-    stormwindWorld.exteriorGroup,
-  ]);
+  // Pre-compile procedural theme groups so switching themes has zero GPU stall
+  engine.precompileGroups([...town.getThemeGroups()]);
   engine.start();
 } else {
   fallbackEl.hidden = false;
@@ -129,9 +131,16 @@ const panel = createPanel({
         cameraCtrl?.setPreset(preset, true);
       }
     },
-    onLightsTest: () => lamps?.runLightsTest(),
+    onLightsTest: () => {
+      if (settings.get().theme === 'stormwind') stormwindViaduct?.runLightsTest();
+      else lamps?.runLightsTest();
+    },
     onPreviewCelebration: (kind) => {
       if (!celebrate) return;
+      if (settings.get().theme === 'stormwind') {
+        stormwindViaduct?.setDoorsOpen(true);
+        gsap.delayedCall(3.2, () => stormwindViaduct?.setDoorsOpen(false));
+      }
       if (kind === 'day') celebrate.playDayCelebration({ preview: true });
       else celebrate.playVideoCelebration({ preview: true });
     },
@@ -142,11 +151,19 @@ const panel = createPanel({
 
 let veilTimer = null;
 
+function syncWorldVisibility(themeId) {
+  const isViaduct = themeId === 'stormwind';
+  if (town?.group) town.group.visible = !isViaduct;
+  if (lamps?.group) lamps.group.visible = !isViaduct;
+  if (marquee?.group) marquee.group.visible = !isViaduct;
+  if (characters?.group) characters.group.visible = !isViaduct;
+  stormwindViaduct?.setActive(isViaduct);
+}
+
 function applySettings(s, changedKeys = null, animate = true) {
   const all = !changedKeys;
   const has = (k) => all || changedKeys.includes(k);
 
-  // Keep 2.5D Lofi Study overlay synced even if WebGL fallback is active
   if (has('theme') || has('viewMode') || has('lampMode')) {
     const snap = getStoreSnapshot();
     const empty = snap.day.totalCount === 0;
@@ -163,7 +180,6 @@ function applySettings(s, changedKeys = null, animate = true) {
 
   if (has('theme') || has('viewMode')) {
     if (animate && themeVeilEl && !isReducedMotion()) {
-      // Quick, silky 160ms frosted veil fade so theme/view switches feel seamless
       themeVeilEl.classList.add('is-switching');
       if (veilTimer) clearTimeout(veilTimer);
       veilTimer = setTimeout(() => {
@@ -171,20 +187,30 @@ function applySettings(s, changedKeys = null, animate = true) {
       }, 170);
     }
     if (has('theme')) {
+      cameraCtrl.setTheme(s.theme);
+      syncWorldVisibility(s.theme);
       town.setTheme(s.theme, animate);
       weather.setTheme(s.theme, animate);
       marquee.setTheme(s.theme);
       characters.setTheme(s.theme);
       celebrate.setTheme(s.theme);
     }
-    stormwindWorld.setState(s.theme === 'stormwind');
   }
 
   if (has('timeOfNight')) weather.setTimeOfNight(s.timeOfNight, animate);
   if (has('fog')) weather.setFog(s.fog, animate);
-  if (has('lampBrightness')) lamps.setBrightness(s.lampBrightness, animate);
-  if (has('lampWarmth')) lamps.setWarmth(s.lampWarmth, animate);
-  if (has('bulbSpeed')) marquee.setBulbSpeed(s.bulbSpeed, animate);
+  if (has('lampBrightness')) {
+    lamps.setBrightness(s.lampBrightness, animate);
+    stormwindViaduct.setBrightness(s.lampBrightness);
+  }
+  if (has('lampWarmth')) {
+    lamps.setWarmth(s.lampWarmth, animate);
+    stormwindViaduct.setWarmth(s.lampWarmth);
+  }
+  if (has('bulbSpeed')) {
+    marquee.setBulbSpeed(s.bulbSpeed, animate);
+    stormwindViaduct.setBulbSpeed(s.bulbSpeed);
+  }
 
   if (has('bloom')) {
     gsap.to(engine.bloomPass, {
@@ -222,6 +248,7 @@ function applySettings(s, changedKeys = null, animate = true) {
     const empty = snap.day.totalCount === 0;
     const progress = s.lampMode === 'day' ? snap.day.progress : snap.sel?.progress ?? 0;
     lamps.setProgress(progress, { animate, empty, pulseIfFull: false });
+    stormwindViaduct.setProgress(progress, { animate, empty });
   }
 }
 
@@ -255,6 +282,13 @@ function handleStoreChange(state, { animate = true } = {}) {
       prevSnap &&
       (prevSnap.selectedId !== nextSnap.selectedId || prevSnap.dateKey !== nextSnap.dateKey);
     lamps.setProgress(progress, { animate, empty, pulseIfFull: !isSwitching });
+  }
+
+  if (stormwindViaduct) {
+    stormwindViaduct.setProgress(progress, { animate, empty });
+    stormwindViaduct.updateMarquee(sel, { animate });
+    stormwindViaduct.syncJaina(sel, day, { animate, lastAction: state.lastAction });
+    stormwindViaduct.setDoorsOpen(Boolean(sel?.done));
   }
 
   lofiOverlay.setState({

@@ -27,6 +27,22 @@ const PRESETS = {
     target: new THREE.Vector3(-2.0, 1.5, -2.2),
     fov: 42,
   },
+  // Watch Town V4 — 48° Arcaves Bridge ARPG Isometric Viaduct Camera for Blender Stormwind!
+  stormwindIso: {
+    pos: new THREE.Vector3(-18.5, 13.6, 17.5),
+    target: new THREE.Vector3(1.8, 4.6, -3.5),
+    fov: 38,
+  },
+  stormwindMarquee: {
+    pos: new THREE.Vector3(-2.2, 4.3, 0.8),
+    target: new THREE.Vector3(7.4, 4.2, 0.0),
+    fov: 40,
+  },
+  stormwindBirdsEye: {
+    pos: new THREE.Vector3(-14.5, 22.0, 16.5),
+    target: new THREE.Vector3(1.0, 2.0, -2.0),
+    fov: 40,
+  },
 };
 
 // Exterior framing tailored to sit squarely inside the upper-center window opening of each Lofi Study room.
@@ -66,9 +82,9 @@ const LOFI_WINDOW_VIEWS = {
     fov: 41,
   },
   stormwind: {
-    // Frames Wizard's Sanctum turret on left + full Stormwind Theater clock, marquee & spire clear of Jaina
-    pos: new THREE.Vector3(0.6, 5.6, 23.0),
-    target: new THREE.Vector3(3.2, 2.3, -2.0),
+    // Pulls back slightly so full clock dormer, live marquee, glowing viaduct lanterns & Mage Tower fit inside Jaina's window!
+    pos: new THREE.Vector3(-14.2, 6.6, 7.2),
+    target: new THREE.Vector3(8.6, 4.1, -1.4),
     fov: 44,
   },
 };
@@ -88,6 +104,7 @@ export function createCameraController(camera, domElement, getBartholomewPos) {
   controls.update();
 
   let activePreset = 'street';
+  let activeTheme = 'pearlescent';
   let inLofiWindow = false;
   let followMode = false;
   let camTween = null;
@@ -140,31 +157,50 @@ export function createCameraController(camera, domElement, getBartholomewPos) {
     applyPose(view.pos, view.target, view.fov, animate);
   }
 
+  function setTheme(themeId) {
+    activeTheme = themeId || 'pearlescent';
+  }
+
   function setPreset(name, animate = true) {
     inLofiWindow = false;
     activePreset = name || 'street';
     controls.minAzimuthAngle = -Infinity;
     controls.maxAzimuthAngle = Infinity;
     controls.minDistance = 4.2;
-    controls.maxDistance = 62;
+    controls.maxDistance = 68;
 
     if (activePreset === 'follow') {
       followMode = true;
       controls.autoRotate = false;
       const bpos = getBartholomewPos?.();
       if (bpos) {
-        applyPose(
-          new THREE.Vector3(bpos.x + 0.8, 2.8, 7.0),
-          new THREE.Vector3(bpos.x, 1.4, -1.1),
-          42,
-          animate
-        );
+        if (activeTheme === 'stormwind') {
+          applyPose(
+            new THREE.Vector3(bpos.x - 8.2, 7.6, 9.2),
+            new THREE.Vector3(bpos.x + 1.8, 1.8, 0.0),
+            38,
+            animate
+          );
+        } else {
+          applyPose(
+            new THREE.Vector3(bpos.x + 0.8, 2.8, 7.0),
+            new THREE.Vector3(bpos.x, 1.4, -1.1),
+            42,
+            animate
+          );
+        }
       }
       return;
     }
 
     followMode = false;
-    const preset = PRESETS[activePreset] || PRESETS.street;
+    let resolvedKey = activePreset;
+    if (activeTheme === 'stormwind') {
+      if (activePreset === 'street' || activePreset === 'isometric') resolvedKey = 'stormwindIso';
+      else if (activePreset === 'marquee') resolvedKey = 'stormwindMarquee';
+      else if (activePreset === 'birds-eye') resolvedKey = 'stormwindBirdsEye';
+    }
+    const preset = PRESETS[resolvedKey] || PRESETS.street;
     controls.autoRotate = !isReducedMotion() && desiredAutoOrbit > 0.01;
     controls.autoRotateSpeed = desiredAutoOrbit * 1.4;
     applyPose(preset.pos, preset.target, preset.fov || 42, animate);
@@ -189,15 +225,24 @@ export function createCameraController(camera, domElement, getBartholomewPos) {
       const bpos = getBartholomewPos?.();
       if (bpos) {
         const lerpAlpha = isReducedMotion() ? 1 : Math.min(1, dt * 3.2);
-        const dx = bpos.x - controls.target.x;
-        controls.target.x += dx * lerpAlpha;
-        controls.target.y += (1.4 - controls.target.y) * lerpAlpha;
-        controls.target.z += (-1.1 - controls.target.z) * lerpAlpha;
-        camera.position.x += dx * lerpAlpha;
+        if (activeTheme === 'stormwind') {
+          const tx = bpos.x + 1.8;
+          const dx = tx - controls.target.x;
+          controls.target.x += dx * lerpAlpha;
+          controls.target.y += (1.8 - controls.target.y) * lerpAlpha;
+          controls.target.z += (0.0 - controls.target.z) * lerpAlpha;
+          camera.position.x += (bpos.x - 8.2 - camera.position.x) * lerpAlpha;
+        } else {
+          const dx = bpos.x - controls.target.x;
+          controls.target.x += dx * lerpAlpha;
+          controls.target.y += (1.4 - controls.target.y) * lerpAlpha;
+          controls.target.z += (-1.1 - controls.target.z) * lerpAlpha;
+          camera.position.x += dx * lerpAlpha;
+        }
       }
     }
     controls.update();
   }
 
-  return { controls, setPreset, setLofiWindowView, setAutoOrbit, tick };
+  return { controls, setTheme, setPreset, setLofiWindowView, setAutoOrbit, tick };
 }
