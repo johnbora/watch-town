@@ -50,9 +50,9 @@ export function createStormwindViaduct(scene) {
   group.visible = false;
   scene.add(group);
 
-  // Dedicated golden-hour directional sun + subtle warm/cool fill (balanced with weather.js lighting!)
-  const viaductSun = new THREE.DirectionalLight(0xffbe72, 1.25);
-  viaductSun.position.set(-20, 22, 16);
+  // Subtle warm golden-hour key light + cool canal shadow fill (avoids double-lighting washout with weather.js!)
+  const viaductSun = new THREE.DirectionalLight(0xffb566, 0.72);
+  viaductSun.position.set(-20, 18, 15);
   viaductSun.castShadow = true;
   viaductSun.shadow.mapSize.set(2048, 2048);
   viaductSun.shadow.camera.near = 2;
@@ -65,7 +65,7 @@ export function createStormwindViaduct(scene) {
   viaductSun.shadow.bias = -0.0005;
   group.add(viaductSun);
 
-  const viaductHemi = new THREE.HemisphereLight(0xffd699, 0x18304d, 0.35);
+  const viaductHemi = new THREE.HemisphereLight(0xf2c994, 0x162942, 0.22);
   group.add(viaductHemi);
 
   // Marquee Dynamic Canvas Texture (mounted onto ANCHOR_MARQUEE)
@@ -226,16 +226,16 @@ export function createStormwindViaduct(scene) {
     const col = kelvinToHex(envWarmth);
     if (rec.coreMat) {
       rec.coreMat.emissive.copy(col);
-      rec.coreMat.emissiveIntensity = 0.08 + lvl * 2.8;
+      rec.coreMat.emissiveIntensity = 0.06 + lvl * 0.85;
     }
     if (rec.light) {
       rec.light.color.copy(col);
-      rec.light.intensity = lvl * 3.8;
+      rec.light.intensity = lvl * 2.1;
       rec.light.visible = active && lvl > 0.02;
     }
     if (rec.sprite) {
       rec.sprite.material.color.copy(col);
-      rec.sprite.material.opacity = Math.min(0.92, lvl * 0.72);
+      rec.sprite.material.opacity = Math.min(0.42, lvl * 0.34);
     }
   }
 
@@ -383,18 +383,19 @@ export function createStormwindViaduct(scene) {
         const root = gltf.scene;
         // Procedural Blender Mix/AO nodes export as white fallback in glTF — restore exact rich Arcaves Bridge PBR palette!
         const PROCEDURAL_PALETTE = {
-          SW_Foliage_Amber:   { color: 0xb8581a, roughness: 0.78, metalness: 0.0 },
-          SW_Foliage_Cypress: { color: 0x1e3f24, roughness: 0.82, metalness: 0.0 },
-          SW_Ivy_Vine:        { color: 0x265224, roughness: 0.76, metalness: 0.0 },
-          SW_Awning_Ochre:    { color: 0xc27b2c, roughness: 0.88, metalness: 0.0 },
-          SW_Awning_Crimson:  { color: 0x821e24, roughness: 0.88, metalness: 0.0 },
-          SW_Statue_Marble:   { color: 0xa89f90, roughness: 0.65, metalness: 0.05 },
-          SW_Canal_Water:     { color: 0x0d4c63, roughness: 0.12, metalness: 0.12 },
-          SW_Timber_Oak:      { color: 0x5c361d, roughness: 0.76, metalness: 0.0 },
-          SW_Gold_Trim:       { color: 0xd9a236, roughness: 0.28, metalness: 0.88 },
-          SW_Wrought_Iron:    { color: 0x1d222b, roughness: 0.44, metalness: 0.80 },
-          SW_Window_Amber:    { color: 0xffd584, emissive: 0xffb347, emissiveIntensity: 1.35, roughness: 0.2 },
-          SW_Arcane_Cyan:     { color: 0x5ce4ff, emissive: 0x38d0ff, emissiveIntensity: 2.2, roughness: 0.12 },
+          SW_Foliage_Amber:   { color: 0xa64e16, roughness: 0.82, metalness: 0.0 },
+          SW_Foliage_Cypress: { color: 0x1a3820, roughness: 0.85, metalness: 0.0 },
+          SW_Ivy_Vine:        { color: 0x224a20, roughness: 0.80, metalness: 0.0 },
+          SW_Awning_Ochre:    { color: 0xb06e26, roughness: 0.90, metalness: 0.0 },
+          SW_Awning_Crimson:  { color: 0x751a20, roughness: 0.90, metalness: 0.0 },
+          SW_Statue_Marble:   { color: 0x948b7d, roughness: 0.72, metalness: 0.04 },
+          SW_Canal_Water:     { color: 0x0b4257, roughness: 0.14, metalness: 0.12 },
+          SW_Timber_Oak:      { color: 0x4f2e18, roughness: 0.80, metalness: 0.0 },
+          SW_Gold_Trim:       { color: 0xb88628, roughness: 0.36, metalness: 0.82 },
+          SW_Wrought_Iron:    { color: 0x191d24, roughness: 0.48, metalness: 0.78 },
+          SW_Window_Amber:    { color: 0xe6b96a, emissive: 0xd99238, emissiveIntensity: 0.55, roughness: 0.25 },
+          SW_Lantern_Core:    { color: 0xffd28a, emissive: 0xffb347, emissiveIntensity: 0.65, roughness: 0.2 },
+          SW_Arcane_Cyan:     { color: 0x48c9e8, emissive: 0x2cb4db, emissiveIntensity: 0.85, roughness: 0.18 },
         };
 
         root.traverse((obj) => {
@@ -402,7 +403,10 @@ export function createStormwindViaduct(scene) {
             obj.castShadow = true;
             obj.receiveShadow = true;
             if (obj.material) {
-              obj.material.envMapIntensity = 0.55;
+              obj.material.envMapIntensity = 0.28;
+              if (obj.material.emissiveIntensity > 0.9) {
+                obj.material.emissiveIntensity = 0.7;
+              }
               const spec = PROCEDURAL_PALETTE[obj.material.name];
               if (spec) {
                 if (spec.color != null) obj.material.color.setHex(spec.color);
@@ -410,7 +414,7 @@ export function createStormwindViaduct(scene) {
                 if (spec.metalness != null) obj.material.metalness = spec.metalness;
                 if (spec.emissive != null && obj.material.emissive) {
                   obj.material.emissive.setHex(spec.emissive);
-                  obj.material.emissiveIntensity = spec.emissiveIntensity ?? 1.0;
+                  obj.material.emissiveIntensity = spec.emissiveIntensity ?? 0.6;
                 }
               }
             }
@@ -514,6 +518,13 @@ export function createStormwindViaduct(scene) {
           if (o.isMesh) {
             o.castShadow = true;
             o.receiveShadow = true;
+            if (o.material) {
+              o.material.envMapIntensity = 0.35;
+              // Prevent Jaina's frost crystal & Water Elemental from triggering blinding white bloom glare!
+              if (o.material.emissiveIntensity > 0.75) {
+                o.material.emissiveIntensity = 0.72;
+              }
+            }
           }
         });
         group.add(jainaRoot);

@@ -28,7 +28,7 @@ export function createRenderer(canvas) {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   renderer.setPixelRatio(dpr);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.08;
+  renderer.toneMappingExposure = 0.94;
 
   // Enable soft PCF shadows from a single clean directional key/moon light
   // for grounded, clear, architectural depth without cartoonish flatness.
@@ -71,12 +71,12 @@ export function createRenderer(canvas) {
   composer.setSize(width, height);
 
   const renderPass = new RenderPass(scene, camera);
-  // Refined, restrained bloom so models remain razor-clear & vector-crisp
+  // Restrained, high-threshold bloom so glowing lanterns softly kiss highlights without whiteout glare
   const bloomPass = new UnrealBloomPass(
     new THREE.Vector2(width, height),
-    0.38,
-    0.42,
-    0.88
+    0.22,
+    0.34,
+    0.96
   );
   const outputPass = new OutputPass();
 

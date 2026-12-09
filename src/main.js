@@ -212,9 +212,10 @@ function applySettings(s, changedKeys = null, animate = true) {
     stormwindViaduct.setBulbSpeed(s.bulbSpeed);
   }
 
-  if (has('bloom')) {
+  if (has('bloom') || has('theme')) {
+    const targetBloom = s.theme === 'stormwind' ? Math.min(s.bloom * 0.35, 0.16) : s.bloom;
     gsap.to(engine.bloomPass, {
-      strength: s.bloom,
+      strength: targetBloom,
       duration: animate && !isReducedMotion() ? 0.35 : 0,
       ease: 'power2.out',
     });
