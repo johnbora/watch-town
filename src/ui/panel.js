@@ -4,6 +4,8 @@ import {
   words,
   hmsFromSec,
   secFromHms,
+  todayKey,
+  parseDateKey,
   shiftDateKey,
   formatLongDate,
   formatShortDate,
@@ -139,10 +141,128 @@ export function createPanel({ store, settings, callbacks = {} }) {
   let collapsed = false;
   let formMode = null;
   let confirmRemoveId = null;
+  let calendarOpen = false;
+  let calendarViewYear = null;
+  let calendarViewMonth = null;
   let prevCardProgress = new Map();
   let prevDayAllDone = false;
   let prevDateKey = null;
   let deductDraft = { h: 0, m: 15, s: 0, note: '' };
+
+  const CAL_MONTHS = [
+    'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December',
+  ];
+
+  function buildCalendarHtml(state) {
+    if (!calendarOpen) return '';
+    const selDate = parseDateKey(state.currentDate);
+    if (calendarViewYear == null || calendarViewMonth == null) {
+      calendarViewYear = selDate.getFullYear();
+      calendarViewMonth = selDate.getMonth();
+    }
+    const year = calendarViewYear;
+    const month = calendarViewMonth;
+    const firstOfMonth = new Date(year, month, 1);
+    const startWeekday = firstOfMonth.getDay();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const totalCells = Math.ceil((startWeekday + daysInMonth) / 7) * 7;
+    const todayStr = todayKey();
+    const daysMap = state.data?.days || {};
+
+    let cellsHtml = '';
+    for (let i = 0; i < totalCells; i++) {
+      const cellDate = new Date(year, month, 1 - startWeekday + i);
+      const key = todayKey(cellDate);
+      const isOutside = cellDate.getMonth() !== month;
+      const isSelected = key === state.currentDate;
+      const isToday = key === todayStr;
+      const dayRec = daysMap[key];
+      const vids = dayRec?.videos || [];
+      const hasVideos = vids.length > 0;
+      const allDone =
+        hasVideos &&
+        vids.every((v) => {
+          const w = (v.entries || []).reduce((acc, e) => acc + (e.sec || 0), 0);
+          return w >= v.total && v.total > 0;
+        });
+
+      const classes = ['cal-day'];
+      if (isOutside) classes.push('is-outside');
+      if (isSelected) classes.push('is-selected');
+      if (isToday) classes.push('is-today');
+      if (hasVideos) classes.push(allDone ? 'is-complete' : 'has-videos');
+
+      const statusNote = allDone
+        ? ` — All ${vids.length} ${vids.length === 1 ? 'video' : 'videos'} complete`
+        : hasVideos
+          ? ` — ${vids.length} ${vids.length === 1 ? 'video' : 'videos'}`
+          : '';
+
+      cellsHtml += `
+        <button
+          type="button"
+          class="${classes.join(' ')}"
+          data-cal-date="${key}"
+          aria-label="${escapeHtml(formatLongDate(key))}${statusNote}"
+          aria-pressed="${isSelected ? 'true' : 'false'}"
+          ${isToday ? 'aria-current="date"' : ''}
+          title="${escapeHtml(formatShortDate(key))}${statusNote}"
+        >
+          <span class="cal-day-num">${cellDate.getDate()}</span>
+          ${hasVideos ? '<span class="cal-day-dot" aria-hidden="true"></span>' : ''}
+        </button>
+      `;
+    }
+
+    return `
+      <div id="calendar-popover" class="calendar-popover" role="dialog" aria-label="Choose a date">
+        <div class="cal-header">
+          <button type="button" id="cal-prev-month" class="cal-nav-btn" aria-label="Previous month" title="Previous month">‹</button>
+          <span class="cal-month-label">${CAL_MONTHS[month]} ${year}</span>
+          <button type="button" id="cal-next-month" class="cal-nav-btn" aria-label="Next month" title="Next month">›</button>
+        </div>
+        <div class="cal-weekdays" aria-hidden="true">
+          <span>Su</span><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span>
+        </div>
+        <div class="cal-grid">
+          ${cellsHtml}
+        </div>
+        <div class="cal-footer">
+          <button type="button" id="cal-today-btn" class="link-btn">Today</button>
+          <span class="cal-legend" aria-hidden="true">
+            <span class="cal-legend-item"><i class="cal-dot-sample is-active"></i>active</span>
+            <span class="cal-legend-item"><i class="cal-dot-sample is-done"></i>done</span>
+          </span>
+          <button type="button" id="cal-close-btn" class="link-btn">Close</button>
+        </div>
+      </div>
+    `;
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && calendarOpen) {
+      calendarOpen = false;
+      renderLedger(store.getState());
+      document.getElementById('btn-date-picker')?.focus();
+    }
+  });
+
+  document.addEventListener('pointerdown', (e) => {
+    if (!calendarOpen) return;
+    const pop = document.getElementById('calendar-popover');
+    const trigger = document.getElementById('btn-date-picker');
+    const addBtn = document.getElementById('btn-add-date');
+    if (
+      pop?.contains(e.target) ||
+      trigger?.contains(e.target) ||
+      addBtn?.contains(e.target)
+    ) {
+      return;
+    }
+    calendarOpen = false;
+    renderLedger(store.getState());
+  });
 
   function announce(text) {
     if (!announcerEl) return;
@@ -522,17 +642,32 @@ export function createPanel({ store, settings, callbacks = {} }) {
     ledgerContainer.innerHTML = `
       ${exampleBannerHtml}
 
-      <div class="date-bar">
-        <button type="button" id="btn-prev-date" class="date-nav-btn" aria-label="Previous day">‹ Prev</button>
-        <div class="date-trigger-wrap">
-          <button type="button" id="btn-date-picker" class="date-title-btn" title="Choose a date"
-            aria-label="Current date: ${escapeHtml(formatLongDate(state.currentDate))}. Activate to pick a date.">
-            ${escapeHtml(formatLongDate(state.currentDate))}
-          </button>
-          <input id="native-date-input" class="native-date-input" type="date"
-            value="${state.currentDate}" tabindex="-1" aria-hidden="true" />
+      <div class="date-bar-wrap">
+        <div class="date-bar">
+          <button type="button" id="btn-prev-date" class="date-nav-btn" aria-label="Previous day">‹ Prev</button>
+          <div class="date-trigger-wrap">
+            <button
+              type="button"
+              id="btn-date-picker"
+              class="date-title-btn ${calendarOpen ? 'is-open' : ''}"
+              title="Open calendar"
+              aria-expanded="${calendarOpen ? 'true' : 'false'}"
+              aria-haspopup="dialog"
+              aria-label="Current date: ${escapeHtml(formatLongDate(state.currentDate))}. Activate to open calendar."
+            >
+              <svg class="date-cal-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+                <rect x="1.5" y="2.8" width="13" height="11.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.25" />
+                <line x1="1.5" y1="6.3" x2="14.5" y2="6.3" stroke="currentColor" stroke-width="1.15" />
+                <line x1="5" y1="1.4" x2="5" y2="4" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" />
+                <line x1="11" y1="1.4" x2="11" y2="4" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" />
+              </svg>
+              <span>${escapeHtml(formatLongDate(state.currentDate))}</span>
+              <span class="date-caret" aria-hidden="true">${calendarOpen ? '▴' : '▾'}</span>
+            </button>
+          </div>
+          <button type="button" id="btn-next-date" class="date-nav-btn" aria-label="Next day">Next ›</button>
         </div>
-        <button type="button" id="btn-next-date" class="date-nav-btn" aria-label="Next day">Next ›</button>
+        ${buildCalendarHtml(state)}
       </div>
 
       <div class="date-chips" role="list" aria-label="Saved dates">
@@ -603,48 +738,77 @@ export function createPanel({ store, settings, callbacks = {} }) {
     bindLedgerEvents(state, sel);
   }
 
-  function openDatePicker() {
-    const input = document.getElementById('native-date-input');
-    if (!input) return;
-    if (typeof input.showPicker === 'function') {
-      try {
-        input.showPicker();
-        return;
-      } catch {
-        // fallback
+  function toggleCalendar(forceOpen = null) {
+    const nextOpen = forceOpen === null ? !calendarOpen : Boolean(forceOpen);
+    calendarOpen = nextOpen;
+    if (calendarOpen) {
+      const d = parseDateKey(store.getState().currentDate);
+      calendarViewYear = d.getFullYear();
+      calendarViewMonth = d.getMonth();
+    }
+    renderLedger(store.getState());
+    if (calendarOpen && !REDUCED_MOTION()) {
+      const pop = document.getElementById('calendar-popover');
+      if (pop) {
+        gsap.fromTo(
+          pop,
+          { opacity: 0, y: -6, scale: 0.98 },
+          { opacity: 1, y: 0, scale: 1, duration: 0.2, ease: 'power2.out' }
+        );
       }
     }
-    input.style.pointerEvents = 'auto';
-    input.focus();
-    input.click();
-    setTimeout(() => {
-      input.style.pointerEvents = 'none';
-    }, 300);
+  }
+
+  function shiftCalendarMonth(delta) {
+    if (calendarViewYear == null || calendarViewMonth == null) {
+      const d = parseDateKey(store.getState().currentDate);
+      calendarViewYear = d.getFullYear();
+      calendarViewMonth = d.getMonth();
+    }
+    const next = new Date(calendarViewYear, calendarViewMonth + delta, 1);
+    calendarViewYear = next.getFullYear();
+    calendarViewMonth = next.getMonth();
+    renderLedger(store.getState());
   }
 
   function bindLedgerEvents(state, sel) {
     document.getElementById('btn-clear-example')?.addEventListener('click', () => {
       formMode = null;
+      calendarOpen = false;
       store.clearExample();
     });
     document.getElementById('btn-prev-date')?.addEventListener('click', () => {
       formMode = null;
       confirmRemoveId = null;
+      calendarOpen = false;
       store.goToDate(shiftDateKey(state.currentDate, -1));
     });
     document.getElementById('btn-next-date')?.addEventListener('click', () => {
       formMode = null;
       confirmRemoveId = null;
+      calendarOpen = false;
       store.goToDate(shiftDateKey(state.currentDate, 1));
     });
-    document.getElementById('btn-date-picker')?.addEventListener('click', openDatePicker);
-    document.getElementById('btn-add-date')?.addEventListener('click', openDatePicker);
-    document.getElementById('native-date-input')?.addEventListener('change', (e) => {
-      if (e.target.value) {
+    document.getElementById('btn-date-picker')?.addEventListener('click', () => toggleCalendar());
+    document.getElementById('btn-add-date')?.addEventListener('click', () => toggleCalendar(true));
+
+    document.getElementById('cal-prev-month')?.addEventListener('click', () => shiftCalendarMonth(-1));
+    document.getElementById('cal-next-month')?.addEventListener('click', () => shiftCalendarMonth(1));
+    document.getElementById('cal-today-btn')?.addEventListener('click', () => {
+      formMode = null;
+      confirmRemoveId = null;
+      calendarOpen = false;
+      store.goToDate(todayKey());
+    });
+    document.getElementById('cal-close-btn')?.addEventListener('click', () => toggleCalendar(false));
+    ledgerContainer.querySelectorAll('[data-cal-date]').forEach((dayBtn) => {
+      dayBtn.addEventListener('click', () => {
+        const picked = dayBtn.dataset.calDate;
         formMode = null;
         confirmRemoveId = null;
-        store.goToDate(e.target.value);
-      }
+        calendarOpen = false;
+        store.goToDate(picked);
+      });
     });
 
     ledgerContainer.querySelectorAll('[data-date-chip]').forEach((chip) => {

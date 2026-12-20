@@ -845,6 +845,10 @@ html[data-view-mode="lofi"] .speech-bubble {
   color: var(--gold);
 }
 
+.date-bar-wrap {
+  position: relative;
+}
+
 .date-trigger-wrap {
   position: relative;
   flex: 1;
@@ -852,29 +856,200 @@ html[data-view-mode="lofi"] .speech-bubble {
 }
 
 .date-title-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   background: transparent;
   border: none;
-  padding: 3px 6px;
+  padding: 3px 8px;
+  border-radius: 6px;
   color: var(--cream);
   font-style: italic;
-  font-size: 19px;
+  font-size: 18px;
   font-weight: 500;
-  border-bottom: 1px dashed rgba(244, 240, 249, 0.32);
-  transition: color 0.15s ease, border-color 0.15s ease;
+  border-bottom: 1px dashed rgba(244, 240, 249, 0.34);
+  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
 }
 
-.date-title-btn:hover {
+.date-title-btn:hover,
+.date-title-btn.is-open {
   color: var(--gold);
   border-bottom-color: var(--gold);
+  background: rgba(234, 212, 164, 0.08);
 }
 
-.native-date-input {
+.date-cal-icon {
+  flex-shrink: 0;
+  opacity: 0.78;
+}
+
+.date-caret {
+  font-style: normal;
+  font-size: 11px;
+  opacity: 0.72;
+}
+
+/* ---------- Custom Frosted Calendar Popover ---------- */
+
+.calendar-popover {
+  margin: 4px 0 10px;
+  padding: 12px 12px 10px;
+  background: linear-gradient(165deg, rgba(19, 25, 42, 0.96), rgba(11, 15, 26, 0.98));
+  border: 1px solid var(--rule-strong);
+  border-radius: 10px;
+  box-shadow:
+    0 14px 34px rgba(3, 6, 14, 0.65),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.cal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.cal-month-label {
+  font-style: italic;
+  font-size: 17px;
+  font-weight: 500;
+  color: var(--cream);
+  letter-spacing: 0.02em;
+}
+
+.cal-nav-btn {
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--rule-strong);
+  border-radius: 6px;
+  color: var(--cream);
+  font-size: 17px;
+  line-height: 1;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+
+.cal-nav-btn:hover {
+  border-color: var(--gold);
+  color: var(--gold);
+  background: rgba(234, 212, 164, 0.1);
+}
+
+.cal-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  text-align: center;
+  margin-bottom: 5px;
+  font-size: 10.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 3px;
+}
+
+.cal-day {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 33px;
+  padding: 0;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  color: var(--cream);
+  font-size: 13.5px;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.cal-day:hover {
+  background: rgba(234, 212, 164, 0.12);
+  border-color: rgba(234, 212, 164, 0.4);
+}
+
+.cal-day.is-outside {
+  color: rgba(154, 162, 184, 0.42);
+}
+
+.cal-day.is-today:not(.is-selected) {
+  border-color: rgba(234, 212, 164, 0.62);
+  color: var(--gold);
+}
+
+.cal-day.is-selected {
+  background: var(--pearl-grad);
+  color: #0b0f1c;
+  border-color: rgba(255, 255, 255, 0.85);
+  font-weight: 700;
+}
+
+.cal-day-dot {
   position: absolute;
-  inset: 0;
-  opacity: 0;
-  pointer-events: none;
-  width: 100%;
-  height: 100%;
+  bottom: 3px;
+  width: 4.5px;
+  height: 4.5px;
+  border-radius: 50%;
+  background: var(--gold);
+}
+
+.cal-day.is-complete .cal-day-dot {
+  background: var(--pearl-aqua);
+}
+
+.cal-day.is-selected .cal-day-dot {
+  background: #0b0f1c;
+}
+
+.cal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 9px;
+  padding-top: 8px;
+  border-top: 1px solid var(--rule);
+  font-size: 12.5px;
+}
+
+.cal-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.cal-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.cal-dot-sample {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+.cal-dot-sample.is-active {
+  background: var(--gold);
+}
+
+.cal-dot-sample.is-done {
+  background: var(--pearl-aqua);
 }
 
 .date-chips {
