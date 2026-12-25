@@ -38,13 +38,23 @@ After xhonibora.com's shaders:
 - **Wet street:** the road shows each lamp as a long reflection streak, stronger in the rain.
 - **Reflections from the theme's sky** (`src/scene/environment.js`): glossy surfaces reflect the theme's own sky, aura and moon, with the pearlescent studio strips tinted and turned down.
 - **Finish** (`src/scene/finish.js`): AgX film curve, colour grade and fine grain in place of ACES, and a bloom with a soft knee. Tune with `?exposure=` (default 1.15) and `?contrast=` (default 1.45) in the address.
+- **Sky-coloured haze** (`src/scene/haze.js`): fog takes the sky's colour in the direction you look (deeper looking up, a glow toward the moon) instead of one flat colour. Level and looking down it matches the old fog, so the street and Stormwind keep their brightness. The Fog slider works as before.
+- **Petals and leaves** are GPU point sprites cut to a notched petal shape, each spun and tumbled in the vertex shader.
+- **Moon**: one shape with a soft limb and a glow that starts at its edge (no seam between disc and halo).
+- **Sakura blossom**: matte clusters lit as one soft crown, one draw per tree.
+
+## Quality tiers
+
+`src/scene/gfxTier.js`, after xhonibora.com's: **high / mid / low / min** set the pixel ratio and a pixel budget, edge smoothing, the glossy materials' costly layers (clearcoat, iridescence, sheen; dropped on low and min) and the glow buffer size. The first guess comes from the graphics chip and core count; if frames run slow or uneven the street steps down a tier and remembers it for two weeks (`localStorage['watch-town-gfx']`). Force one with `?gfx=high|mid|low|min`; a forced tier never steps down. Check the current one in the console with `__watchTown.engine.getGfx()`.
+
+Every theme's shaders are built in the background after load (`compileAsync`), under that theme's own lights, so switching themes does not stall. Fixed pieces of the street, the lamps and the Stormwind model are joined into one mesh per material (`src/scene/mergeStatic.js`), roughly halving draw calls in the street themes and cutting Stormwind's by about three quarters.
 
 ## Local Development
 
 ```bash
 npm install
 npm run dev     # the 3D town and ledger; cloud memory needs the Vercel deployment
-npm test        # the memory API's tests
+npm test        # the memory API's tests and the renderer helpers' (tiers, mesh joining)
 ```
 
 ## Build Static Bundle

@@ -1,30 +1,14 @@
 import * as THREE from 'three';
 import gsap from 'gsap';
 import { getTheme } from './themes.js';
+import { setHaze } from './haze.js';
 
 const isReducedMotion = () =>
   window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const isMobile = () => window.innerWidth <= 760;
 
-function createMoonHaloTexture() {
-  const size = 256;
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext('2d');
-  const g = ctx.createRadialGradient(size / 2, size / 2, 12, size / 2, size / 2, size / 2);
-  g.addColorStop(0.0, 'rgba(250, 246, 255, 0.92)');
-  g.addColorStop(0.24, 'rgba(232, 224, 248, 0.44)');
-  g.addColorStop(0.48, 'rgba(227, 188, 214, 0.18)');
-  g.addColorStop(0.72, 'rgba(166, 222, 218, 0.09)');
-  g.addColorStop(1.0, 'rgba(11, 14, 23, 0.0)');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, size, size);
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.needsUpdate = true;
-  return tex;
-}
+const MOON_RADIUS = 1.48;
 
 function createSoftDotTexture() {
   const size = 32;
@@ -118,26 +102,66 @@ export function createWeather(scene, town) {
   const skyDome = new THREE.Mesh(new THREE.SphereGeometry(98, 28, 18), skyMat);
   group.add(skyDome);
 
-  // Mother-of-Pearl Moon + Opalescent Halo
+  // Mother-of-Pearl Moon + Opalescent Halo, drawn as one shape: a disc with a
+  // soft, antialiased limb and a glow that starts at that limb, so there is no
+  // ring where a disc mesh met a halo sprite.
   const moonGroup = new THREE.Group();
-  const moonDiscMat = new THREE.MeshBasicMaterial({ color: 0xfbf7ff, fog: false, toneMapped: false });
-  const moonDisc = new THREE.Mesh(new THREE.CircleGeometry(1.48, 32), moonDiscMat);
-  moonGroup.add(moonDisc);
-
-  const moonHalo = new THREE.Sprite(
-    new THREE.SpriteMaterial({
-      map: createMoonHaloTexture(),
-      color: 0xffffff,
-      transparent: true,
-      opacity: 0.78,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      fog: false,
-    })
-  );
-  moonHalo.scale.set(10.5, 10.5, 1);
-  moonHalo.position.z = -0.1;
-  moonGroup.add(moonHalo);
+  const moonColor = new THREE.Color(0xfbf7ff);
+  const moonMat = new THREE.ShaderMaterial({
+    uniforms: {
+      uMoon: { value: moonColor },
+      uAuraA: skyUniforms.uAuraColorA,
+      uAuraB: skyUniforms.uAuraColorB,
+    },
+    transparent: true,
+    depthWrite: false,
+    fog: false,
+    // Premultiplied: the disc covers the stars behind it, the glow adds light.
+    blending: THREE.CustomBlending,
+    blendSrc: THREE.OneFactor,
+    blendDst: THREE.OneMinusSrcAlphaFactor,
+    vertexShader: `
+      varying vec2 vP;
+      void main() {
+        vP = position.xy;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 uMoon;
+      uniform vec3 uAuraA;
+      uniform vec3 uAuraB;
+      varying vec2 vP;
+      const float R = ${MOON_RADIUS.toFixed(2)};
+      float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float noise(vec2 p) {
+        vec2 i = floor(p), f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+      }
+      void main() {
+        float r = length(vP);
+        float aa = fwidth(r) * 1.25;
+        float disc = 1.0 - smoothstep(R - aa, R + aa, r);
+        // A sphere, not a sticker: darker toward the limb, faint maria.
+        float mu = sqrt(max(0.0, 1.0 - r * r / (R * R)));
+        vec2 q = vP / R;
+        float maria = noise(q * 2.3 + 4.0) * 0.65 + noise(q * 5.1 - 2.0) * 0.35;
+        vec3 face = uMoon * (1.05 + 0.3 * mu) * (1.0 - 0.08 * smoothstep(0.45, 0.8, maria));
+        // Glow from the limb outward, warm-white into the theme's aura colours.
+        float x = max(r - R, 0.0) / R;
+        // The aura colours are dim sky colours: keep their hue, at the moon's brightness.
+        const vec3 LUM = vec3(0.2126, 0.7152, 0.0722);
+        vec3 aura = mix(uAuraA, uAuraB, smoothstep(0.4, 1.8, x));
+        aura *= dot(uMoon, LUM) / max(dot(aura, LUM), 1e-3);
+        vec3 tint = mix(uMoon, aura, 0.3 * smoothstep(0.2, 1.6, x));
+        float glow = (0.3 * exp(-x * 2.6) + 0.2 * exp(-x * 0.75)) * (1.0 - smoothstep(1.1, 2.5, x));
+        gl_FragColor = vec4(face * disc + tint * glow * (1.0 - disc), disc);
+      }
+    `,
+  });
+  const moonGlowSize = MOON_RADIUS * 7.1;
+  moonGroup.add(new THREE.Mesh(new THREE.PlaneGeometry(moonGlowSize, moonGlowSize), moonMat));
   group.add(moonGroup);
 
   // Tinted Pearlescent Starfield
@@ -217,37 +241,103 @@ export function createWeather(scene, town) {
   snowPoints.frustumCulled = false;
   group.add(snowPoints);
 
+  // Drifting petals and leaves: point sprites cut to a petal by a distance
+  // function, every one moved, spun and tumbled in the vertex shader (after
+  // xhonibora.com's sparks), so the CPU only advances two numbers a frame.
   const LEAF_MAX = Math.round(140 * mobileScale);
-  const leafMesh = new THREE.InstancedMesh(
-    new THREE.PlaneGeometry(0.16, 0.095),
-    new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, transparent: true, opacity: 0.88, depthWrite: false }),
-    LEAF_MAX
-  );
-  leafMesh.visible = false;
-  leafMesh.frustumCulled = false;
-  group.add(leafMesh);
-  const leafColors = [
-    new THREE.Color(0xead4a4),
-    new THREE.Color(0xe3b9cc),
-    new THREE.Color(0xa8dfd9),
-    new THREE.Color(0xc9bff0),
-  ];
-  const leafData = Array.from({ length: LEAF_MAX }, (_, i) => {
-    leafMesh.setColorAt(i, leafColors[i % leafColors.length]);
-    return {
-      x: (Math.random() - 0.5) * 42,
-      y: 1 + Math.random() * 14,
-      z: -4 + Math.random() * 17,
-      vy: 0.75 + Math.random() * 0.85,
-      vx: 0.85 + Math.random() * 1.1,
-      rx: Math.random() * Math.PI,
-      ry: Math.random() * Math.PI,
-      rz: Math.random() * Math.PI,
-      spin: 1.5 + Math.random() * 2.5,
-      phase: Math.random() * Math.PI * 2,
-    };
+  const leafSeed = new Float32Array(LEAF_MAX * 4);
+  const leafMotion = new Float32Array(LEAF_MAX * 4);
+  for (let i = 0; i < LEAF_MAX; i++) {
+    leafSeed.set([Math.random(), Math.random(), Math.random(), Math.random()], i * 4);
+    leafMotion.set(
+      [0.75 + Math.random() * 0.85, 0.85 + Math.random() * 1.1, 1.5 + Math.random() * 2.5, Math.random() * Math.PI * 2],
+      i * 4
+    );
+  }
+  const leafGeo = new THREE.BufferGeometry();
+  // Positions are worked out in the shader; this only gives the draw its count.
+  leafGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(LEAF_MAX * 3), 3));
+  leafGeo.setAttribute('aSeed', new THREE.BufferAttribute(leafSeed, 4));
+  leafGeo.setAttribute('aMotion', new THREE.BufferAttribute(leafMotion, 4));
+  const leafUniforms = {
+    uTime: { value: 0 },
+    uFall: { value: 0 },
+    uScale: { value: 400 },
+    uSize: { value: 0.21 },
+    uColors: { value: [0xead4a4, 0xe3b9cc, 0xa8dfd9, 0xc9bff0].map((c) => new THREE.Color(c)) },
+  };
+  const leafMat = new THREE.ShaderMaterial({
+    uniforms: leafUniforms,
+    transparent: true,
+    depthWrite: false,
+    fog: false,
+    vertexShader: `
+      uniform float uTime;
+      uniform float uFall;
+      uniform float uScale;
+      uniform float uSize;
+      uniform vec3 uColors[4];
+      attribute vec4 aSeed;   // start offset, x, z, colour
+      attribute vec4 aMotion; // fall speed, drift speed, spin, phase
+      varying vec3 vColor;
+      varying float vAngle;
+      varying float vFlip;
+      float hash(float n) { return fract(sin(n) * 43758.5453); }
+      void main() {
+        float id = float(gl_VertexID);
+        // Each petal falls from its own height to the street, then starts again
+        // somewhere new: the cycle number picks the new place.
+        float top = 11.0 + hash(id * 1.31) * 4.0;
+        float span = top - 0.1;
+        float t = uFall * aMotion.x / span + aSeed.x;
+        float cycle = floor(t);
+        float f = t - cycle;
+        float x0 = -21.0 + hash(cycle * 7.13 + id * 1.7 + aSeed.y * 13.0) * 34.0;
+        float z = -4.0 + hash(cycle * 3.71 + id * 2.9 + aSeed.z * 17.0) * 17.0;
+        float x = x0 + f * span * aMotion.y / aMotion.x + sin(uTime * 1.8 + aMotion.w) * 0.44;
+        x = mod(x + 21.0, 43.0) - 21.0;
+        vec4 mv = modelViewMatrix * vec4(x, top - f * span, z, 1.0);
+        gl_Position = projectionMatrix * mv;
+        gl_PointSize = uSize * uScale * projectionMatrix[1][1] / max(-mv.z, 0.1);
+        vColor = uColors[int(aSeed.w * 3.999)];
+        vAngle = aMotion.w + uTime * aMotion.z;
+        vFlip = cos(aMotion.w * 1.3 + uTime * aMotion.z * 0.75);
+      }
+    `,
+    fragmentShader: `
+      varying vec3 vColor;
+      varying float vAngle;
+      varying float vFlip;
+      void main() {
+        vec2 p = gl_PointCoord * 2.0 - 1.0;
+        p.y = -p.y;
+        float c = cos(vAngle), s = sin(vAngle);
+        vec2 q = mat2(c, -s, s, c) * p;
+        // Tumbling: seen edge-on the petal thins to a sliver.
+        float flip = max(abs(vFlip), 0.18);
+        q.x /= flip;
+        // An oval, narrow at the base, with a notch at the tip.
+        float w = mix(0.3, 0.52, smoothstep(-0.85, 0.35, q.y));
+        float d = length(vec2(q.x / w, q.y / 0.86)) - 1.0;
+        float notch = length((q - vec2(0.0, 0.98)) * vec2(1.0, 0.8)) - 0.2;
+        d = max(d, -notch * 2.4);
+        float aa = fwidth(d) * 1.2;
+        float a = 1.0 - smoothstep(-aa, aa, d);
+        if (a < 0.01) discard;
+        // Paler at the tip, deeper at the base, brighter while it faces you.
+        float shade = mix(0.8, 1.05, smoothstep(-0.8, 0.7, q.y)) * (0.74 + 0.26 * flip);
+        gl_FragColor = vec4(vColor * shade, a * 0.88);
+      }
+    `,
   });
-  if (leafMesh.instanceColor) leafMesh.instanceColor.needsUpdate = true;
+  const leafPoints = new THREE.Points(leafGeo, leafMat);
+  leafPoints.visible = false;
+  leafPoints.frustumCulled = false;
+  const drawSize = new THREE.Vector2();
+  leafPoints.onBeforeRender = (renderer) => {
+    leafUniforms.uScale.value = renderer.getDrawingBufferSize(drawSize).y * 0.5;
+  };
+  group.add(leafPoints);
 
   const skyState = { t: 0.45 };
   const fogState = { density: 0.019 };
@@ -324,6 +414,17 @@ export function createWeather(scene, town) {
     skyListener?.();
   }
   const moonDir = new THREE.Vector3();
+  /** The haze takes the sky's colours in the direction you look (haze.js). */
+  function updateHaze() {
+    moonGroup.getWorldPosition(moonDir).normalize();
+    setHaze({
+      horizon: skyUniforms.uHorizonColor.value,
+      mid: skyUniforms.uMidColor.value,
+      top: skyUniforms.uTopColor.value,
+      moon: moonColor,
+      moonDir,
+    });
+  }
   function getSkyLook() {
     moonGroup.getWorldPosition(moonDir).normalize();
     return {
@@ -333,7 +434,7 @@ export function createWeather(scene, town) {
         horizon: skyUniforms.uHorizonColor.value,
         auraA: skyUniforms.uAuraColorA.value,
         auraB: skyUniforms.uAuraColorB.value,
-        moon: moonDiscMat.color,
+        moon: moonColor,
       },
       moonDir,
     };
@@ -358,7 +459,7 @@ export function createWeather(scene, town) {
 
     rainMesh.visible = weatherState.type === 'rain';
     snowPoints.visible = weatherState.type === 'snow';
-    leafMesh.visible = weatherState.type === 'leaves';
+    leafPoints.visible = weatherState.type === 'leaves';
 
     gsap.to(weatherState, {
       intensity: targetInt,
@@ -368,7 +469,7 @@ export function createWeather(scene, town) {
       onUpdate: () => {
         town.setWetRoad(weatherState.wetness);
         rainMesh.count = Math.max(12, Math.round(RAIN_MAX * weatherState.intensity));
-        leafMesh.count = Math.max(8, Math.round(LEAF_MAX * weatherState.intensity));
+        leafGeo.setDrawRange(0, Math.max(8, Math.round(LEAF_MAX * weatherState.intensity)));
         snowGeo.setDrawRange(0, Math.max(16, Math.round(SNOW_MAX * weatherState.intensity)));
       },
     });
@@ -426,29 +527,11 @@ export function createWeather(scene, town) {
       snowGeo.attributes.position.needsUpdate = true;
     }
 
-    if (leafMesh.visible) {
-      const count = leafMesh.count;
-      for (let i = 0; i < count; i++) {
-        const p = leafData[i];
-        if (activeMotion) {
-          p.y -= p.vy * speedScale * dt;
-          p.x += (p.vx + Math.sin(clockAcc * 1.8 + p.phase) * 0.8) * speedScale * dt;
-          p.rx += p.spin * dt;
-          p.ry += p.spin * 0.75 * dt;
-          p.rz += p.spin * 0.5 * dt;
-          if (p.y < 0.1 || p.x > 22) {
-            p.y = 11 + Math.random() * 4;
-            p.x = -21 + Math.random() * 34;
-          }
-        }
-        dummy.position.set(p.x, p.y, p.z);
-        dummy.rotation.set(p.rx, p.ry, p.rz);
-        dummy.scale.setScalar(1);
-        dummy.updateMatrix();
-        leafMesh.setMatrixAt(i, dummy.matrix);
-      }
-      leafMesh.instanceMatrix.needsUpdate = true;
+    if (leafPoints.visible && activeMotion) {
+      leafUniforms.uTime.value = clockAcc;
+      leafUniforms.uFall.value += speedScale * dt;
     }
+    updateHaze();
   }
 
   function setTheme(themeId, animate = true) {
@@ -472,24 +555,20 @@ export function createWeather(scene, town) {
     if (dur === 0) {
       skyUniforms.uAuraColorA.value.copy(aA);
       skyUniforms.uAuraColorB.value.copy(aB);
-      moonDiscMat.color.copy(mc);
+      moonColor.copy(mc);
       moonGroup.scale.setScalar(s.moonScale);
       applyTimeOfNight();
       skyChanged();
     } else {
       gsap.to(skyUniforms.uAuraColorA.value, { r: aA.r, g: aA.g, b: aA.b, duration: dur });
       gsap.to(skyUniforms.uAuraColorB.value, { r: aB.r, g: aB.g, b: aB.b, duration: dur });
-      gsap.to(moonDiscMat.color, { r: mc.r, g: mc.g, b: mc.b, duration: dur, onComplete: skyChanged });
+      gsap.to(moonColor, { r: mc.r, g: mc.g, b: mc.b, duration: dur, onComplete: skyChanged });
       gsap.to(moonGroup.scale, { x: s.moonScale, y: s.moonScale, z: s.moonScale, duration: dur, ease: 'power2.out' });
       applyTimeOfNight();
     }
 
     // Update drifting leaf / petal / festive-confetti particle colors
-    const palette = theme.leaves.map((hex) => new THREE.Color(hex));
-    for (let i = 0; i < LEAF_MAX; i++) {
-      leafMesh.setColorAt(i, palette[i % palette.length]);
-    }
-    if (leafMesh.instanceColor) leafMesh.instanceColor.needsUpdate = true;
+    leafUniforms.uColors.value.forEach((c, i) => c.setHex(theme.leaves[i % theme.leaves.length]));
   }
 
   return {

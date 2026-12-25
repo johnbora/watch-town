@@ -6,13 +6,31 @@ import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { PEARL_PALETTE } from './materials.js';
 import { createThemeEnvironment } from './environment.js';
 import { FinishShader, guardBloom } from './finish.js';
+import { installHaze } from './haze.js';
+import {
+  FrameGovernor,
+  gpuName,
+  installLeanMaterials,
+  isTier,
+  lowerTier,
+  pixelRatioFor,
+  rememberTier,
+  settingsFor,
+  startTier,
+} from './gfxTier.js';
 
 export function createRenderer(canvas) {
+  // Before any material compiles: fog takes the sky's colour (haze.js), and
+  // glossy materials can drop their costly layers on slow machines (gfxTier.js).
+  installHaze();
+  installLeanMaterials();
   let renderer;
   try {
     renderer = new THREE.WebGLRenderer({
       canvas,
-      antialias: true,
+      // The scene is smoothed in the composer's target below; the canvas only
+      // ever shows the finished full-screen picture.
+      antialias: false,
       alpha: false,
       powerPreference: 'high-performance',
       preserveDrawingBuffer: false,
@@ -27,8 +45,11 @@ export function createRenderer(canvas) {
     return { ok: false, error: new Error('WebGL context unavailable') };
   }
 
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  renderer.setPixelRatio(dpr);
+  // Quality tier: a guess from the graphics chip, a past measurement, or ?gfx= (gfxTier.js).
+  const pinned = isTier(new URLSearchParams(location.search).get('gfx'));
+  let gfx = settingsFor(startTier(gpuName(gl)));
+  const gfxListeners = new Set();
+  const governor = new FrameGovernor();
   // Tone mapping happens in the finish pass (finish.js); the scene renders in
   // linear HDR into the composer's target, where three applies none.
 
@@ -47,20 +68,23 @@ export function createRenderer(canvas) {
 
   const width = canvas.clientWidth || window.innerWidth;
   const height = canvas.clientHeight || window.innerHeight;
+  const dpr = pixelRatioFor(gfx, width, height);
+  renderer.setPixelRatio(dpr);
 
   const camera = new THREE.PerspectiveCamera(42, width / Math.max(1, height), 0.1, 180);
   camera.position.set(-2.6, 4.4, 18.6);
 
   renderer.setSize(width, height, false);
 
-  // WebGL2 MSAA (4x samples) HalfFloat render target for EffectComposer!
-  // Without this, EffectComposer disables hardware antialiasing and causes jagged edges.
+  // WebGL2 MSAA (4x samples) HalfFloat render target for EffectComposer, so
+  // edges are smooth; the lowest tier goes without.
   const isWebGL2 = renderer.capabilities.isWebGL2;
+  const samplesFor = (s) => (isWebGL2 && s.antialias ? 4 : 0);
   const rtParams = {
     type: THREE.HalfFloatType,
     minFilter: THREE.LinearFilter,
     magFilter: THREE.LinearFilter,
-    samples: isWebGL2 ? 4 : 0,
+    samples: samplesFor(gfx),
   };
   const renderTarget = new THREE.WebGLRenderTarget(
     Math.max(1, Math.floor(width * dpr)),
@@ -78,6 +102,10 @@ export function createRenderer(canvas) {
   const bloomPass = new UnrealBloomPass(new THREE.Vector2(width, height), 0.3, 0.5, 0.82);
   bloomPass.highPassUniforms.smoothWidth.value = 0.45;
   guardBloom(bloomPass);
+  // Lower tiers blur a smaller glow buffer; it is drawn back at full size.
+  const bloomSetSize = bloomPass.setSize.bind(bloomPass);
+  bloomPass.setSize = (w, h) =>
+    bloomSetSize(Math.max(2, Math.round(w * gfx.bloomScale)), Math.max(2, Math.round(h * gfx.bloomScale)));
   // AgX film curve + grade + grain in place of OutputPass's ACES (finish.js).
   const finishPass = new ShaderPass(FinishShader);
   // ?exposure= and ?contrast= in the address override the finish, for tuning.
@@ -113,7 +141,7 @@ export function createRenderer(canvas) {
     const h = parent ? parent.clientHeight : window.innerHeight;
     if (w <= 0 || h <= 0) return;
 
-    const curDpr = Math.min(window.devicePixelRatio || 1, 2);
+    const curDpr = pixelRatioFor(gfx, w, h);
     renderer.setPixelRatio(curDpr);
     applyCameraProjection(w, h);
     renderer.setSize(w, h, false);
@@ -136,6 +164,7 @@ export function createRenderer(canvas) {
     paused = document.hidden;
     if (!paused && !disposed && rafId === null) {
       lastTime = performance.now();
+      governor.reset(lastTime);
       rafId = requestAnimationFrame(tick);
     } else if (paused && rafId !== null) {
       cancelAnimationFrame(rafId);
@@ -145,20 +174,52 @@ export function createRenderer(canvas) {
   document.addEventListener('visibilitychange', onVisibilityChange);
 
   /**
-   * Pre-compiles shaders for all theme prop groups up front so switching
-   * themes never stalls the main thread with synchronous gl.compileShader calls.
+   * Builds the shaders for everything under root in the background
+   * (compileAsync), lit by the lights now visible in the scene, so showing it
+   * later does not stall a frame. main.js shows each theme's lights in turn.
    */
-  function precompileGroups(groupsToWarm = []) {
-    const prevStates = groupsToWarm.map((g) => g.visible);
-    for (const g of groupsToWarm) g.visible = true;
+  function warm(root = scene) {
+    // Compile as the scene is really drawn: into the composer's target, which
+    // decides the shaders' output colour space. Compiled against the canvas
+    // they would be built for a target nothing draws to.
+    const target = renderer.getRenderTarget();
+    renderer.setRenderTarget(composer.readBuffer);
     try {
-      renderer.compile(scene, camera);
+      // Without parallel compiling the browser builds them in turn anyway;
+      // plain compile() then does the same without three's warning each time.
+      if (!renderer.extensions.has('KHR_parallel_shader_compile')) {
+        renderer.compile(root, camera, scene);
+        return Promise.resolve();
+      }
+      return renderer.compileAsync(root, camera, scene).catch(() => {});
     } catch {
-      // Ignore if context lost
+      // Context lost: nothing to warm.
+      return Promise.resolve();
+    } finally {
+      renderer.setRenderTarget(target);
     }
-    for (let i = 0; i < groupsToWarm.length; i++) {
-      groupsToWarm[i].visible = prevStates[i];
+  }
+
+  /** Switch quality tier: pixels, edge smoothing, glow buffers; listeners do the materials. */
+  function setGfx(next) {
+    const prev = gfx;
+    gfx = next;
+    if (samplesFor(prev) !== samplesFor(next)) {
+      for (const rt of [composer.renderTarget1, composer.renderTarget2]) {
+        rt.samples = samplesFor(next);
+        rt.dispose();
+      }
     }
+    resize();
+    for (const fn of gfxListeners) fn(gfx, prev);
+    governor.reset(performance.now());
+  }
+
+  function stepDown() {
+    const next = lowerTier(gfx.tier);
+    if (!next) return;
+    rememberTier(next);
+    setGfx(settingsFor(next));
   }
 
   function tick(now) {
@@ -167,8 +228,10 @@ export function createRenderer(canvas) {
       return;
     }
     rafId = requestAnimationFrame(tick);
-    const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+    const frameMs = now - lastTime;
+    const dt = Math.min(0.05, Math.max(0.001, frameMs / 1000));
     lastTime = now;
+    const started = performance.now();
     const elapsed = now / 1000;
 
     for (const fn of updateCallbacks) {
@@ -178,6 +241,9 @@ export function createRenderer(canvas) {
     // Grain that moves, so it reads as film rather than a dirty screen.
     finishPass.uniforms.uSeed.value = (finishPass.uniforms.uSeed.value + 17.13) % 997;
     composer.render();
+
+    // Frames running long: step down a tier (not while ?gfx= pins one).
+    if (!pinned && governor.push(now, frameMs, performance.now() - started)) stepDown();
   }
 
   /** Rebuild what glossy surfaces reflect (environment.js). */
@@ -192,6 +258,7 @@ export function createRenderer(canvas) {
     resize();
     if (!paused && rafId === null) {
       lastTime = performance.now();
+      governor.reset(lastTime);
       rafId = requestAnimationFrame(tick);
     }
   }
@@ -227,7 +294,13 @@ export function createRenderer(canvas) {
     start,
     resize,
     setPanelOffset,
-    precompileGroups,
+    warm,
+    getGfx: () => gfx,
+    /** fn(settings, previous) after the quality tier changes. */
+    onGfxChange(fn) {
+      gfxListeners.add(fn);
+      return () => gfxListeners.delete(fn);
+    },
     capturePNG,
     dispose,
   };

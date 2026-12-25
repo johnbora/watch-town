@@ -4,6 +4,7 @@ import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import gsap from 'gsap';
 import { clock } from '../ui/format.js';
 import { createLampSource } from './lampLight.js';
+import { mergeStatic } from './mergeStatic.js';
 
 const isReducedMotion = () =>
   window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -239,6 +240,7 @@ export function createStormwindViaduct(scene, { onModel } = {}) {
     if (rec.sprite) {
       rec.sprite.material.color.copy(col);
       rec.sprite.material.opacity = Math.min(0.42, lvl * 0.34);
+      rec.sprite.visible = rec.sprite.material.opacity > 0.002;
     }
   }
 
@@ -501,6 +503,10 @@ export function createStormwindViaduct(scene, { onModel } = {}) {
 
           lampRecords.push({ proxy: { level: 0 }, coreMat, light, sprite });
         }
+
+        // Some 400 pieces share a few dozen materials: one draw per material
+        // (and per shadow) for everything that never moves.
+        mergeStatic(root, { deep: true, keep: [arcaneRing, doorLeft, doorRight, ...canalBoats.map((b) => b.obj)] });
 
         setProgress(latestProgress, { animate: false, empty: latestEmpty });
         loaded = true;
