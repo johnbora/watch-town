@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import gsap from 'gsap';
 import { clock } from '../ui/format.js';
+import { createLampSource } from './lampLight.js';
 
 const isReducedMotion = () =>
   window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -43,8 +44,10 @@ function makeGlowSpriteTexture() {
  * wires every Watch Town mechanic (10 progress lamps, live marquee countdown,
  * rotating clock hand, door celebration, and Jaina's skeletal walk/cast/celebrate clips)
  * directly onto the named Blender anchor empties.
+ *
+ * onModel(root) is called with each model once it has loaded and joined the scene.
  */
-export function createStormwindViaduct(scene) {
+export function createStormwindViaduct(scene, { onModel } = {}) {
   const group = new THREE.Group();
   group.name = 'StormwindViaductV4';
   group.visible = false;
@@ -463,7 +466,7 @@ export function createStormwindViaduct(scene) {
           }
         }
 
-        // Bind LAMP_00..09 progress lanterns + PointLights + Additive Glow Sprites
+        // Bind LAMP_00..09 progress lanterns + their light (lampLight.js) + Additive Glow Sprites
         lampRecords.length = 0;
         for (let i = 0; i < LAMP_COUNT; i++) {
           const idxStr = String(i).padStart(2, '0');
@@ -477,7 +480,7 @@ export function createStormwindViaduct(scene) {
           const pos = new THREE.Vector3(-11.8 + i * 2.0, 2.78, i % 2 === 0 ? -1.9 : 1.9);
           if (anc) anc.getWorldPosition(pos);
 
-          const light = new THREE.PointLight(0xffcf82, 0, 9.5, 2.0);
+          const light = createLampSource(0xffcf82, 9.5, 2.0);
           light.position.copy(pos);
           light.visible = false;
           group.add(light);
@@ -501,6 +504,7 @@ export function createStormwindViaduct(scene) {
 
         setProgress(latestProgress, { animate: false, empty: latestEmpty });
         loaded = true;
+        onModel?.(root);
       },
       undefined,
       (err) => {
@@ -528,6 +532,7 @@ export function createStormwindViaduct(scene) {
           }
         });
         group.add(jainaRoot);
+        onModel?.(jainaRoot);
 
         mixer = new THREE.AnimationMixer(jainaRoot);
         for (const clip of gltf.animations) {
@@ -627,6 +632,8 @@ export function createStormwindViaduct(scene) {
     syncJaina,
     setDoorsOpen,
     getHeroPosition: () => jainaPos,
+    /** The lanterns' light, for lampLight.js. */
+    getLampSources: () => lampRecords.map((r) => r.light),
     tick,
   };
 }

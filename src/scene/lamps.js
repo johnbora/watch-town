@@ -7,6 +7,7 @@ import {
   opalGlassMat,
 } from './materials.js';
 import { kelvinToHex } from '../ui/format.js';
+import { createLampSource } from './lampLight.js';
 
 export const LAMP_COUNT = 10;
 const LAMP_START_X = -14.0;
@@ -131,8 +132,8 @@ export function createLamps(scene) {
     lantern.position.set(0, lanternY, lanternZ);
     lampGroup.add(lantern);
 
-    // Warm PointLight (no shadows, smooth street pool)
-    const light = new THREE.PointLight(PEARL_PALETTE.lampWarm, 0, 7.6, 2);
+    // Warm street pool, lit in the shaders (lampLight.js) so turning a lamp on rebuilds nothing
+    const light = createLampSource(PEARL_PALETTE.lampWarm, 7.6, 2);
     light.position.set(0, lanternY - 0.16, lanternZ);
     lampGroup.add(light);
 

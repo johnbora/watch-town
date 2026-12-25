@@ -1018,10 +1018,16 @@ export function createTown(scene) {
   road.position.set(0, 0, 6.2);
   road.receiveShadow = true;
   group.add(road);
+  // The studio strips' reflection is what turned the street milky; the lamps
+  // and the marquee are what a wet street at night should show (lampLight.js).
+  roadMat.envMapIntensity = 0.3;
 
   // Top layer: Transparent razor-glossy acetate/glass glaze hovering 0.025 units above pavement!
   // Captures the crisp editorial glass-on-matte-paper optical depth from the reference image!
   const roadGlazeMat = acetateGlazeMat({
+    // A dark wet film rather than a white sheet lit by the studio strips.
+    color: 0x0a0d16,
+    envBase: 0.55,
     opacity: 0.24,
     roughness: 0.018,
     clearcoat: 1.0,
@@ -1037,7 +1043,7 @@ export function createTown(scene) {
   const sheenRibbonMat = new THREE.MeshBasicMaterial({
     map: acetateSheenTex,
     transparent: true,
-    opacity: 0.28,
+    opacity: 0.08,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
   });
@@ -1610,11 +1616,13 @@ export function createTown(scene) {
     soffitLight.intensity = bright ? 4.4 : 2.4;
   }
 
+  let onWet = null;
   function setWetRoad(wetness) {
     const w = Math.max(0, Math.min(1, wetness));
     // Uniform-only updates (NEVER set material.needsUpdate = true inside an animation loop!)
     roadGlazeMat.opacity = 0.24 + w * 0.22;
-    sheenRibbonMat.opacity = 0.26 + w * 0.28;
+    sheenRibbonMat.opacity = 0.08 + w * 0.14;
+    onWet?.(w);
     puddleMat.opacity = 0.72 + w * 0.26;
     roadMat.roughness = 0.84 - w * 0.22;
   }
@@ -1641,6 +1649,8 @@ export function createTown(scene) {
     setLitWindows,
     setLobbyGlow,
     setWetRoad,
+    /** Called with 0–1 whenever the street gets wetter or drier. */
+    onWetness: (fn) => (onWet = fn),
     setTheme,
     getThemeGroups: () => [
       christmasProps,

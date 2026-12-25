@@ -6,6 +6,7 @@ import { mountMemoryPanel } from './ui/memoryPanel.js';
 import { createMemorySync } from './state/sync.js';
 import { createLofiOverlay } from './ui/lofiOverlay.js';
 import { createRenderer } from './scene/renderer.js';
+import { createLampLight } from './scene/lampLight.js';
 import { setPearlSheen } from './scene/materials.js';
 import { createTown } from './scene/town.js';
 import { createLamps } from './scene/lamps.js';
@@ -39,6 +40,7 @@ let weather = null;
 let celebrate = null;
 let cameraCtrl = null;
 let stormwindViaduct = null;
+let lampLight = null;
 
 function getStoreSnapshot() {
   const state = store.getState();
@@ -64,7 +66,15 @@ if (engine.ok) {
   lamps = createLamps(scene);
   marquee = createMarquee(scene, town);
   characters = createCharacters(scene, camera);
-  stormwindViaduct = createStormwindViaduct(scene);
+  // The street lamps and Stormwind's lanterns light the scene from the shaders,
+  // and the lamps show in the wet street (lampLight.js).
+  lampLight = createLampLight();
+  lampLight.addWetStreaks(town.roadMat);
+  town.onWetness((w) => lampLight.setWet(0.8 + w * 0.7));
+  stormwindViaduct = createStormwindViaduct(scene, { onModel: (root) => lampLight.patchAll(root) });
+  lampLight.setSources(() =>
+    settings.get().theme === 'stormwind' ? stormwindViaduct.getLampSources() : lamps.lamps.map((l) => l.light)
+  );
   celebrate = createCelebrate({
     scene,
     town,
@@ -89,6 +99,18 @@ if (engine.ok) {
     weather.tick(dt);
     celebrate.tick(dt);
   });
+
+  // Reflections follow the theme's own sky (environment.js). The pearlescent
+  // theme keeps most of its studio strips; the others mostly reflect their sky.
+  const refreshReflections = () => {
+    const theme = settings.get().theme;
+    engine.setEnvironment({ ...weather.getSkyLook(), strips: theme === 'pearlescent' ? 0.85 : 0.45 });
+  };
+  weather.onSkyChange(refreshReflections);
+
+  // After everything is built, so every lit material gets the lamp pools.
+  lampLight.patchAll(scene);
+  engine.onTick(() => lampLight.update(camera));
 
   engine.setPanelOffset(380);
   // Pre-compile procedural theme groups so switching themes has zero GPU stall

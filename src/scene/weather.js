@@ -314,7 +314,29 @@ export function createWeather(scene, town) {
       duration: animate && !isReducedMotion() ? 0.55 : 0,
       ease: 'power2.out',
       onUpdate: applyTimeOfNight,
+      onComplete: skyChanged,
     });
+  }
+
+  // ---- the sky as reflections see it (environment.js) ----------------------------
+  let skyListener = null;
+  function skyChanged() {
+    skyListener?.();
+  }
+  const moonDir = new THREE.Vector3();
+  function getSkyLook() {
+    moonGroup.getWorldPosition(moonDir).normalize();
+    return {
+      sky: {
+        top: skyUniforms.uTopColor.value,
+        mid: skyUniforms.uMidColor.value,
+        horizon: skyUniforms.uHorizonColor.value,
+        auraA: skyUniforms.uAuraColorA.value,
+        auraB: skyUniforms.uAuraColorB.value,
+        moon: moonDiscMat.color,
+      },
+      moonDir,
+    };
   }
 
   function setFog(value, animate = true) {
@@ -453,10 +475,11 @@ export function createWeather(scene, town) {
       moonDiscMat.color.copy(mc);
       moonGroup.scale.setScalar(s.moonScale);
       applyTimeOfNight();
+      skyChanged();
     } else {
       gsap.to(skyUniforms.uAuraColorA.value, { r: aA.r, g: aA.g, b: aA.b, duration: dur });
       gsap.to(skyUniforms.uAuraColorB.value, { r: aB.r, g: aB.g, b: aB.b, duration: dur });
-      gsap.to(moonDiscMat.color, { r: mc.r, g: mc.g, b: mc.b, duration: dur });
+      gsap.to(moonDiscMat.color, { r: mc.r, g: mc.g, b: mc.b, duration: dur, onComplete: skyChanged });
       gsap.to(moonGroup.scale, { x: s.moonScale, y: s.moonScale, z: s.moonScale, duration: dur, ease: 'power2.out' });
       applyTimeOfNight();
     }
@@ -469,5 +492,15 @@ export function createWeather(scene, town) {
     if (leafMesh.instanceColor) leafMesh.instanceColor.needsUpdate = true;
   }
 
-  return { group, setTimeOfNight, setFog, setWeather, setTheme, tick };
+  return {
+    group,
+    setTimeOfNight,
+    setFog,
+    setWeather,
+    setTheme,
+    tick,
+    getSkyLook,
+    /** fn() runs when the sky has settled on new colours. */
+    onSkyChange: (fn) => (skyListener = fn),
+  };
 }
