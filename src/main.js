@@ -6,6 +6,7 @@ import { mountMemoryPanel } from './ui/memoryPanel.js';
 import { createMemorySync } from './state/sync.js';
 import { createLofiOverlay } from './ui/lofiOverlay.js';
 import { createRenderer } from './scene/renderer.js';
+import { setLeanMaterials } from './scene/gfxTier.js';
 import { createLampLight } from './scene/lampLight.js';
 import { setPearlSheen } from './scene/materials.js';
 import { createTown } from './scene/town.js';
@@ -31,6 +32,8 @@ const canvas = document.getElementById('scene-canvas');
 const fallbackEl = document.getElementById('webgl-fallback');
 const themeVeilEl = document.getElementById('theme-veil');
 const engine = createRenderer(canvas);
+// Low tiers start with lean glossy materials (gfxTier.js), before anything compiles.
+if (engine.ok) setLeanMaterials(!engine.getGfx().richMaterials);
 
 let town = null;
 let lamps = null;
@@ -71,7 +74,12 @@ if (engine.ok) {
   lampLight = createLampLight();
   lampLight.addWetStreaks(town.roadMat);
   town.onWetness((w) => lampLight.setWet(0.8 + w * 0.7));
-  stormwindViaduct = createStormwindViaduct(scene, { onModel: (root) => lampLight.patchAll(root) });
+  stormwindViaduct = createStormwindViaduct(scene, {
+    onModel: (root) => {
+      lampLight.patchAll(root);
+      warmThemes(['stormwind'], root);
+    },
+  });
   lampLight.setSources(() =>
     settings.get().theme === 'stormwind' ? stormwindViaduct.getLampSources() : lamps.lamps.map((l) => l.light)
   );
@@ -102,9 +110,17 @@ if (engine.ok) {
 
   // Reflections follow the theme's own sky (environment.js). The pearlescent
   // theme keeps most of its studio strips; the others mostly reflect their sky.
+  let warmed = false;
   const refreshReflections = () => {
     const theme = settings.get().theme;
     engine.setEnvironment({ ...weather.getSkyLook(), strips: theme === 'pearlescent' ? 0.85 : 0.45 });
+    // Build every theme's shaders in the background, so switching never stalls:
+    // once the reflections exist (they are part of every glossy shader), after
+    // the frame that builds what is on screen first.
+    if (!warmed) {
+      warmed = true;
+      requestAnimationFrame(() => warmThemes());
+    }
   };
   weather.onSkyChange(refreshReflections);
 
@@ -113,8 +129,10 @@ if (engine.ok) {
   engine.onTick(() => lampLight.update(camera));
 
   engine.setPanelOffset(380);
-  // Pre-compile procedural theme groups so switching themes has zero GPU stall
-  engine.precompileGroups([...town.getThemeGroups()]);
+  // A tier change (gfxTier.js) that drops or restores the glossy layers rebuilds those shaders.
+  engine.onGfxChange((now) => {
+    if (setLeanMaterials(!now.richMaterials, scene)) warmThemes();
+  });
   engine.start();
 } else {
   fallbackEl.hidden = false;
@@ -178,6 +196,25 @@ const panel = createPanel({
 });
 
 let veilTimer = null;
+
+/**
+ * Builds shaders ahead, in the background: for each theme, shows exactly the
+ * lights that theme shows (they decide which shader a material needs), asks
+ * the renderer to compile everything under root, then puts visibility back.
+ */
+const ALL_THEMES = ['pearlescent', 'christmas', 'halloween', 'sakura', 'fontaine', 'stardew', 'stormwind'];
+function warmThemes(themeIds = ALL_THEMES, root = engine.scene) {
+  const props = town.getThemeGroups();
+  const worlds = [town.group, lamps.group, marquee.group, characters.group, stormwindViaduct.group];
+  const saved = [...worlds, ...Object.values(props)].map((o) => [o, o.visible]);
+  for (const id of themeIds) {
+    const viaduct = id === 'stormwind';
+    for (const w of worlds) w.visible = w === stormwindViaduct.group ? viaduct : !viaduct;
+    for (const [themeId, g] of Object.entries(props)) g.visible = themeId === id;
+    engine.warm(root);
+  }
+  for (const [o, v] of saved) o.visible = v;
+}
 
 function syncWorldVisibility(themeId) {
   const isViaduct = themeId === 'stormwind';
@@ -375,7 +412,7 @@ if (movedNote && location.hostname.endsWith('github.io')) {
     }
   });
 }
-window.__watchTown = { store, memory };
+window.__watchTown = { store, memory, engine };
 
 applySettings(settings.get(), null, false);
 handleStoreChange(store.getState(), { animate: false });

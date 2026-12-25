@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeStatic } from './mergeStatic.js';
 import gsap from 'gsap';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import {
@@ -265,6 +266,53 @@ function buildHalloweenProps(tx, fz) {
 }
 
 /**
+ * One mesh for a blossom crown: every clump is a small sphere, but its normals
+ * lean toward the outside of its puff, so the crown is lit as one soft shape
+ * with a bumpy edge rather than as a pile of shiny balls.
+ */
+function buildCrown(clumps, unit, light, deep) {
+  const src = unit.attributes.position;
+  const n = src.count;
+  const pos = new Float32Array(clumps.length * n * 3);
+  const nor = new Float32Array(clumps.length * n * 3);
+  const col = new Float32Array(clumps.length * n * 3);
+  const v = new THREE.Vector3();
+  const out = new THREE.Vector3();
+  const c = new THREE.Color();
+  clumps.forEach((k, j) => {
+    c.copy(light).lerp(deep, k.deep).multiplyScalar(k.shade);
+    for (let i = 0; i < n; i++) {
+      const o = (j * n + i) * 3;
+      v.fromBufferAttribute(src, i);
+      pos[o] = k.x + v.x * k.s * 1.08;
+      pos[o + 1] = k.y + v.y * k.s * 0.86;
+      pos[o + 2] = k.z + v.z * k.s;
+      out.set(pos[o], pos[o + 1], pos[o + 2]).sub(k.center).normalize();
+      v.normalize().lerp(out, 0.65).normalize();
+      v.toArray(nor, o);
+      c.toArray(col, o);
+    }
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  g.computeBoundingSphere();
+  return g;
+}
+
+/** Small seeded random numbers, so the blossom looks the same on every visit. */
+function seeded(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
  * Holiday Props: Sakura Hanami (blooming cherry-blossom trees & glowing paper chochin lanterns)
  */
 function buildSakuraProps(tx, fz) {
@@ -273,8 +321,17 @@ function buildSakuraProps(tx, fz) {
   grp.visible = false;
 
   const barkMat = new THREE.MeshStandardMaterial({ color: 0x2b1d24, roughness: 0.86 });
-  const petalLightMat = motherOfPearlMat(0xffd4e4, { roughness: 0.34, clearcoat: 0.45, iridescence: 0.65 });
-  const petalDeepMat = motherOfPearlMat(0xf59ec0, { roughness: 0.36, clearcoat: 0.4, iridescence: 0.6 });
+  // Blossom: matte, like petals; the colour lives on each clump (vertex colours).
+  const blossomMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    vertexColors: true,
+    roughness: 0.92,
+    metalness: 0,
+    envMapIntensity: 0.35,
+  });
+  const clumpGeo = new THREE.IcosahedronGeometry(1, 1);
+  const petalLight = new THREE.Color(0xffd4e4);
+  const petalDeep = new THREE.Color(0xf59ec0);
   const lanternBodyMat = new THREE.MeshBasicMaterial({ color: 0xffd1dc, toneMapped: false });
   const lanternCapMat = new THREE.MeshStandardMaterial({ color: 0x241926, roughness: 0.5 });
 
@@ -304,15 +361,30 @@ function buildSakuraProps(tx, fz) {
       [-0.3 * leanDir, 3.95, 0.28, 0.68],
       [1.35 * leanDir, 3.1, 0.1, 0.58],
     ];
-    puffs.forEach(([px, py, pz, r], idx) => {
-      const puff = new THREE.Mesh(
-        new THREE.IcosahedronGeometry(r, 2),
-        idx % 2 === 0 ? petalLightMat : petalDeepMat
-      );
-      puff.scale.set(1.15, 0.78, 0.95);
-      puff.position.set(px, py, pz);
-      t.add(puff);
-    });
+    // Each puff is a cluster: a deep-pink core with small clumps over it, so the
+    // crown reads as many blossoms instead of a few glossy balloons. Lower and
+    // inner clumps are darker, as if shaded by the ones above. One draw per tree.
+    const rand = seeded(leanDir > 0 ? 7 : 11);
+    const clumps = [];
+    for (const [px, py, pz, r] of puffs) {
+      const center = new THREE.Vector3(px, py, pz);
+      clumps.push({ x: px, y: py, z: pz, s: r * 0.86, shade: 0.6, deep: 1, center });
+      const n = Math.round(56 * r);
+      for (let i = 0; i < n; i++) {
+        const u = new THREE.Vector3(rand() * 2 - 1, rand() * 2 - 0.8, rand() * 2 - 1).normalize();
+        const reach = r * (0.7 + rand() * 0.28);
+        clumps.push({
+          x: px + u.x * reach * 1.15,
+          y: py + u.y * reach * 0.78,
+          z: pz + u.z * reach * 0.95,
+          s: r * (0.15 + rand() * 0.13),
+          shade: 0.7 + 0.3 * THREE.MathUtils.smoothstep(u.y, -0.7, 0.8),
+          deep: rand(),
+          center,
+        });
+      }
+    }
+    t.add(new THREE.Mesh(buildCrown(clumps, clumpGeo, petalLight, petalDeep), blossomMat));
 
     grp.add(t);
   }
@@ -334,8 +406,10 @@ function buildSakuraProps(tx, fz) {
     grp.add(body, capTop, capBot);
   }
 
+  // Under the crown rather than inside it, so it lights the blossom from below
+  // and the street, instead of burning a hot spot into the nearest clumps.
   const sakuraLight = new THREE.PointLight(0xffb5ce, 2.8, 8.0, 2);
-  sakuraLight.position.set(-2.5, 3.6, -0.8);
+  sakuraLight.position.set(-2.5, 2.5, 0.2);
   grp.add(sakuraLight);
 
   return grp;
@@ -1627,6 +1701,13 @@ export function createTown(scene) {
     roadMat.roughness = 0.84 - w * 0.22;
   }
 
+  // The street's fixed pieces (facades, cornices, sills, railings...) become
+  // one draw per material. Only the town group's own pieces: the theme groups
+  // and the theatre are shown, hidden and animated on their own.
+  mergeStatic(group, { keep: [road, roadGlaze, sheenRibbon] });
+  // The theatre too, all but its doors (they swing open in celebrations).
+  mergeStatic(theaterGroup, { deep: true, keep: doorPivots.flatMap((d) => [d.leftPivot, d.rightPivot]) });
+
   return {
     group,
     roadMat,
@@ -1652,13 +1733,14 @@ export function createTown(scene) {
     /** Called with 0–1 whenever the street gets wetter or drier. */
     onWetness: (fn) => (onWet = fn),
     setTheme,
-    getThemeGroups: () => [
-      christmasProps,
-      halloweenProps,
-      sakuraProps,
-      fontaineProps.group,
-      stardewProps.group,
-    ],
+    /** Each theme's own props, by theme id (shown one at a time). */
+    getThemeGroups: () => ({
+      christmas: christmasProps,
+      halloween: halloweenProps,
+      sakura: sakuraProps,
+      fontaine: fontaineProps.group,
+      stardew: stardewProps.group,
+    }),
     tick(elapsed) {
       fontaineProps.animate(elapsed);
       stardewProps.animate(elapsed);

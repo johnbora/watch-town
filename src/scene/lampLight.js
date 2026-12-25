@@ -138,7 +138,8 @@ export function createLampLight() {
           }`
         );
     };
-    material.customProgramCacheKey = () => 'wet-streaks';
+    const ownKey = material.customProgramCacheKey.bind(material);
+    material.customProgramCacheKey = () => `${ownKey()}|wet-streaks`;
     material.needsUpdate = true;
   }
 

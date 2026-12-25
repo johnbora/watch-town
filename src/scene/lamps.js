@@ -8,6 +8,7 @@ import {
 } from './materials.js';
 import { kelvinToHex } from '../ui/format.js';
 import { createLampSource } from './lampLight.js';
+import { mergeStatic } from './mergeStatic.js';
 
 export const LAMP_COUNT = 10;
 const LAMP_START_X = -14.0;
@@ -173,6 +174,7 @@ export function createLamps(scene) {
       lanternMat,
       sprite,
       spriteMat,
+      cone,
       coneMat,
       proxy: { level: 0 },
     });
@@ -194,6 +196,9 @@ export function createLamps(scene) {
     const s = 1.38 + Math.min(0.62, effective * 0.38);
     lamp.sprite.scale.set(s, s, 1);
     lamp.coneMat.opacity = Math.min(0.24, effective * 0.14);
+    // A glow at zero opacity is still a draw: skip it while the lamp is dark.
+    lamp.sprite.visible = lamp.spriteMat.opacity > 0.002;
+    lamp.cone.visible = lamp.coneMat.opacity > 0.002;
   }
 
   function refreshAll() {
@@ -397,6 +402,9 @@ export function createLamps(scene) {
       );
     }
   }
+
+  // The posts, collars and arms never change: one draw per material for all ten lamps.
+  mergeStatic(group, { deep: true });
 
   return { group, lamps, setProgress, setBrightness, setWarmth, runLightsTest };
 }
