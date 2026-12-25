@@ -354,6 +354,27 @@ memoryUi = mountMemoryPanel(document.getElementById('memory-region'), memory, {
   getDate: () => store.getState().currentDate,
 });
 memory.start();
+
+// The old GitHub Pages address: point to the new one, until dismissed.
+const movedNote = document.getElementById('moved-note');
+if (movedNote && location.hostname.endsWith('github.io')) {
+  const KEY = 'watch-town-moved-note-dismissed';
+  let dismissed = false;
+  try {
+    dismissed = localStorage.getItem(KEY) === '1';
+  } catch {
+    /* storage blocked: show it */
+  }
+  movedNote.hidden = dismissed;
+  movedNote.querySelector('[data-moved-dismiss]')?.addEventListener('click', () => {
+    movedNote.hidden = true;
+    try {
+      localStorage.setItem(KEY, '1');
+    } catch {
+      /* fine */
+    }
+  });
+}
 window.__watchTown = { store, memory };
 
 applySettings(settings.get(), null, false);
