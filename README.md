@@ -17,7 +17,7 @@ Switch themes live in the panel header or link directly to a specific theme:
 
 **https://watch.xhonibora.com** — the one Watch Town. It is the Vercel project `watch-town`, built from this repository's `main` branch; every push to `main` redeploys it. `https://watch-town.vercel.app` is the same site.
 
-The older single-look version (`johnbora/TimerTownNotion`) is retired. The GitHub Pages copy (`johnbora.github.io/watch-town/`) stays up only so a browser that still holds days there can upload them: open it, connect cloud memory, and its dates merge into the memory.
+The older single-look version (`johnbora/TimerTownNotion`) is retired. The GitHub Pages copy (`johnbora.github.io/watch-town/`) stays up only so a browser that still holds days there can upload them: open it, connect cloud memory (it talks to the memory on watch.xhonibora.com), and its dates merge in.
 
 ## Cloud memory
 

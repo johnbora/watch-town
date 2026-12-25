@@ -15,8 +15,12 @@ const PUSH_DELAY = 1200;
 const PULL_EVERY = 120_000;
 const DATA_ACTIONS = new Set(['addVideo', 'editVideo', 'removeVideo', 'selectVideo', 'deduct', 'removeEntry', 'undo', 'clearExample']);
 
-/** Where the memory lives: on this site, except for the GitHub Pages copy, which has no API of its own. */
-const MEMORY_HOME = 'https://watch-town.vercel.app';
+/**
+ * Where the memory lives: on this site, except for the GitHub Pages copy, which
+ * has no API of its own. It uses the custom domain, which Vercel's deployment
+ * protection never covers.
+ */
+const MEMORY_HOME = 'https://watch.xhonibora.com';
 function apiUrl() {
   return new URL('/api/memory', location.hostname.endsWith('github.io') ? MEMORY_HOME : location.origin).href;
 }
