@@ -15,11 +15,10 @@ const PUSH_DELAY = 1200;
 const PULL_EVERY = 120_000;
 const DATA_ACTIONS = new Set(['addVideo', 'editVideo', 'removeVideo', 'selectVideo', 'deduct', 'removeEntry', 'undo', 'clearExample']);
 
-/** Where the memory lives. The GitHub Pages copy (and anything else not on Vercel) calls the Vercel app. */
+/** Where the memory lives: on this site, except for the GitHub Pages copy, which has no API of its own. */
 const MEMORY_HOME = 'https://watch-town.vercel.app';
 function apiUrl() {
-  const onVercel = location.hostname === 'watch.xhonibora.com' || location.hostname.endsWith('.vercel.app');
-  return new URL('/api/memory', onVercel ? location.origin : MEMORY_HOME).href;
+  return new URL('/api/memory', location.hostname.endsWith('github.io') ? MEMORY_HOME : location.origin).href;
 }
 
 const b64 = (text) => {

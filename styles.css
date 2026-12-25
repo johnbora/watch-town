@@ -1814,7 +1814,7 @@ html[data-view-mode="lofi"] .speech-bubble {
 /* ---- cloud memory (ui/memoryPanel.js) -------------------------------------- */
 
 .memory-region {
-  margin-top: 6px;
+  margin-top: 24px;
   padding-bottom: 8px;
 }
 .memory-region:empty {
