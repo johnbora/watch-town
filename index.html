@@ -10,10 +10,10 @@
     href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Pinyon+Script&display=swap"
     rel="stylesheet"
   />
-  <script type="module" crossorigin src="./assets/index-e3NHKrrW.js"></script>
+  <script type="module" crossorigin src="./assets/index-DGbJgeKd.js"></script>
   <link rel="modulepreload" crossorigin href="./assets/gsap-DdEiTQuA.js">
-  <link rel="modulepreload" crossorigin href="./assets/three-BAuSR6lb.js">
-  <link rel="stylesheet" crossorigin href="./assets/index-D9_g3kh5.css">
+  <link rel="modulepreload" crossorigin href="./assets/three-Dd_Axbm0.js">
+  <link rel="stylesheet" crossorigin href="./assets/index-CGP0fY7g.css">
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -145,7 +145,10 @@
           class="tab-panel"
           role="tabpanel"
           aria-labelledby="tab-btn-ledger"
-        ></section>
+        >
+          <div id="ledger-body"></div>
+          <div id="memory-region" class="memory-region"></div>
+        </section>
 
         <section
           id="tab-panel-env"
@@ -156,6 +159,16 @@
         ></section>
       </div>
     </aside>
+
+    <!-- Shown only on the old GitHub Pages address (main.js) -->
+    <div id="moved-note" class="moved-note" role="note" hidden>
+      <p>
+        Watch Town now lives at <a href="https://watch.xhonibora.com/">watch.xhonibora.com</a>.
+        To bring the days saved in this browser along, connect <strong>Cloud memory</strong> at the
+        bottom of the Ledger tab here once; then open the new address.
+      </p>
+      <button type="button" class="link-btn" data-moved-dismiss>Got it</button>
+    </div>
 
     <div id="sr-announcer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
   </div>
