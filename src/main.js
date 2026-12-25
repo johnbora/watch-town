@@ -2,6 +2,8 @@ import gsap from 'gsap';
 import { createStore, selected, dayTotals } from './state/store.js';
 import { createSettings } from './state/settings.js';
 import { createPanel } from './ui/panel.js';
+import { mountMemoryPanel } from './ui/memoryPanel.js';
+import { createMemorySync } from './state/sync.js';
 import { createLofiOverlay } from './ui/lofiOverlay.js';
 import { createRenderer } from './scene/renderer.js';
 import { setPearlSheen } from './scene/materials.js';
@@ -18,6 +20,9 @@ const isReducedMotion = () =>
   window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const store = createStore();
+// Cloud memory: every date saved on Vercel and shared by all devices (sync.js).
+const memory = createMemorySync(store);
+let memoryUi = null;
 const settings = createSettings();
 const lofiOverlay = createLofiOverlay();
 
@@ -115,6 +120,7 @@ const panel = createPanel({
   store,
   settings,
   callbacks: {
+    onLedgerRendered: (state) => memoryUi?.refreshDateNote(state.currentDate),
     onPanelToggle: (isCollapsed) => {
       lofiOverlay.setPanelCollapsed(isCollapsed);
       if (!engine.ok) return;
@@ -320,6 +326,13 @@ function handleStoreChange(state, { animate = true } = {}) {
 }
 
 store.on('change', (state) => handleStoreChange(state, { animate: true }));
+
+memoryUi = mountMemoryPanel(document.getElementById('memory-region'), memory, {
+  announce: (text) => panel.announce(text),
+  getDate: () => store.getState().currentDate,
+});
+memory.start();
+window.__watchTown = { store, memory };
 
 applySettings(settings.get(), null, false);
 handleStoreChange(store.getState(), { animate: false });

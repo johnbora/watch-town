@@ -38,7 +38,8 @@ export function createPanel({ store, settings, callbacks = {} }) {
   const collapseBtn = document.getElementById('panel-collapse-btn');
   const reopenBtn = document.getElementById('panel-reopen-btn');
   const sheetHandle = document.getElementById('sheet-handle');
-  const ledgerContainer = document.getElementById('tab-panel-ledger');
+  const ledgerTab = document.getElementById('tab-panel-ledger');
+  const ledgerContainer = document.getElementById('ledger-body');
   const envContainer = document.getElementById('tab-panel-env');
   const tabBtns = Array.from(document.querySelectorAll('.tab-btn'));
   const themeBtns = Array.from(document.querySelectorAll('[data-theme-pick]'));
@@ -282,7 +283,7 @@ export function createPanel({ store, settings, callbacks = {} }) {
         b.classList.toggle('is-active', active);
         b.setAttribute('aria-selected', String(active));
       });
-      ledgerContainer.hidden = activeTab !== 'ledger';
+      ledgerTab.hidden = activeTab !== 'ledger';
       envContainer.hidden = activeTab !== 'env';
       if (activeTab === 'env' && envDirty) {
         envDirty = false;
@@ -669,6 +670,7 @@ export function createPanel({ store, settings, callbacks = {} }) {
         </div>
         ${buildCalendarHtml(state)}
       </div>
+      <p id="date-memory-note" class="date-memory-note"></p>
 
       <div class="date-chips" role="list" aria-label="Saved dates">
         ${chipsHtml}
@@ -736,6 +738,7 @@ export function createPanel({ store, settings, callbacks = {} }) {
     prevDateKey = state.currentDate;
 
     bindLedgerEvents(state, sel);
+    callbacks.onLedgerRendered?.(state);
   }
 
   function toggleCalendar(forceOpen = null) {

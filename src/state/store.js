@@ -51,6 +51,24 @@ function createSeedData(dateKey) {
   };
 }
 
+const isDateKey = (key) => /^\d{4}-\d{2}-\d{2}$/.test(String(key || ''));
+
+/** A day from outside (the cloud memory): keep only well-formed videos and sections. */
+function cleanDay(day) {
+  if (!day || !Array.isArray(day.videos)) return null;
+  const videos = day.videos
+    .filter((v) => v && typeof v === 'object')
+    .map((v) => ({
+      id: String(v.id || uid()),
+      title: String(v.title ?? 'Untitled video'),
+      total: clampSeconds(v.total),
+      entries: (Array.isArray(v.entries) ? v.entries : [])
+        .filter((e) => e && clampSeconds(e.sec) > 0)
+        .map((e) => ({ sec: clampSeconds(e.sec), note: String(e.note ?? '') })),
+    }));
+  return videos.length ? { videos } : null;
+}
+
 function safeLoad() {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
@@ -198,6 +216,8 @@ export function createStore() {
   }
 
   function commit(action) {
+    // Every edit names the date it changed, for the cloud memory (sync.js).
+    if (!action.date && !action.dates) action.date = action.dateKey || currentDate;
     lastAction = action;
     ensureSelection(data, currentDate);
     safeSave(data);
@@ -326,6 +346,28 @@ export function createStore() {
       if (key === currentDate) return;
       currentDate = key;
       commit({ type: 'goToDate', dateKey: key });
+    },
+
+    /**
+     * Days that arrived from the cloud memory: { date: { day, sel } }, day null
+     * to remove the date. Each is checked as if it came from storage.
+     */
+    applyRemote(records) {
+      const dates = [];
+      for (const [date, rec] of Object.entries(records || {})) {
+        if (!isDateKey(date)) continue;
+        const day = cleanDay(rec?.day);
+        if (day) {
+          data.days[date] = day;
+          if (typeof rec.sel === 'string') data.sel[date] = rec.sel;
+          ensureSelection(data, date);
+        } else {
+          delete data.days[date];
+          delete data.sel[date];
+        }
+        dates.push(date);
+      }
+      if (dates.length) commit({ type: 'sync', dates });
     },
 
     clearExample() {
