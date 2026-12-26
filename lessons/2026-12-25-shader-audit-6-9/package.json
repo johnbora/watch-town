@@ -1,0 +1,19 @@
+{
+  "name": "shader-audit-lab",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Code-along for Watch Town's shader audit, items 6 to 9",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "dev": "vite --open",
+    "build": "vite build",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "three": "~0.174.0"
+  },
+  "devDependencies": {
+    "vite": "^6.2.0"
+  }
+}
