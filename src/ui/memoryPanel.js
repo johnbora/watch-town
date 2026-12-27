@@ -122,10 +122,19 @@ export function mountMemoryPanel(container, memory, { announce = () => {}, getDa
     }
   });
 
+  let lastStatus = null;
   memory.onStatus((st) => {
+    lastStatus = st;
     render(st);
     refreshDateNote();
   });
+
+  // Keep relative "just now / N min ago" labels fresh between sync polls.
+  setInterval(() => {
+    if (lastStatus?.state === 'synced' && lastStatus.lastSync && document.visibilityState === 'visible') {
+      render(lastStatus);
+    }
+  }, 30_000);
 
   return { refreshDateNote };
 }

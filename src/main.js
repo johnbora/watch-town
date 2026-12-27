@@ -335,8 +335,10 @@ function handleStoreChange(state, { animate = true } = {}) {
     totalCount: day.totalCount,
   };
 
+  const isSync = state.lastAction?.type === 'sync';
+
   let celebrationTriggered = null;
-  if (celebrate && animate && prevSnap) {
+  if (celebrate && animate && prevSnap && !isSync) {
     celebrationTriggered = celebrate.check(prevSnap, nextSnap);
   }
 
@@ -347,7 +349,7 @@ function handleStoreChange(state, { animate = true } = {}) {
     const isSwitching =
       prevSnap &&
       (prevSnap.selectedId !== nextSnap.selectedId || prevSnap.dateKey !== nextSnap.dateKey);
-    lamps.setProgress(progress, { animate, empty, pulseIfFull: !isSwitching });
+    lamps.setProgress(progress, { animate, empty, pulseIfFull: !isSwitching && !isSync });
   }
 
   if (stormwindViaduct) {
@@ -364,7 +366,7 @@ function handleStoreChange(state, { animate = true } = {}) {
     empty,
   });
 
-  if (animate && state.lastAction) {
+  if (animate && state.lastAction && !isSync) {
     lofiOverlay.react(state.lastAction, sel);
   }
 

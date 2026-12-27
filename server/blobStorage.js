@@ -6,7 +6,7 @@ import { ConflictError } from './memory.js';
 export function blobStorage() {
   return {
     // Connecting a Blob store to the Vercel project sets this token.
-    configured: !!(process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID),
+    configured: Boolean(process.env.BLOB_READ_WRITE_TOKEN),
 
     async read(path) {
       // Straight from storage: another device must never see a stale copy.

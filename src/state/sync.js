@@ -13,7 +13,7 @@ import { videoStats } from './store.js';
 const KEY = 'watch-town-memory-v1';
 const PUSH_DELAY = 1200;
 const PULL_EVERY = 120_000;
-const DATA_ACTIONS = new Set(['addVideo', 'editVideo', 'removeVideo', 'selectVideo', 'deduct', 'removeEntry', 'undo', 'clearExample']);
+const DATA_ACTIONS = new Set(['addVideo', 'editVideo', 'removeVideo', 'deduct', 'removeEntry', 'undo', 'clearExample']);
 
 /**
  * Where the memory lives: on this site, except for the GitHub Pages copy, which
@@ -21,8 +21,8 @@ const DATA_ACTIONS = new Set(['addVideo', 'editVideo', 'removeVideo', 'selectVid
  * protection never covers.
  */
 const MEMORY_HOME = 'https://watch.xhonibora.com';
-function apiUrl() {
-  return new URL('/api/memory', location.hostname.endsWith('github.io') ? MEMORY_HOME : location.origin).href;
+function apiUrl(loc = globalThis.location) {
+  return new URL('/api/memory', loc.hostname.endsWith('github.io') ? MEMORY_HOME : loc.origin).href;
 }
 
 const b64 = (text) => {
@@ -32,9 +32,9 @@ const b64 = (text) => {
   return btoa(bin);
 };
 
-function loadSaved() {
+function loadSaved(storage = globalThis.localStorage) {
   try {
-    const raw = JSON.parse(localStorage.getItem(KEY) || 'null');
+    const raw = JSON.parse(storage?.getItem(KEY) || 'null');
     if (raw && typeof raw === 'object') {
       return { pass: typeof raw.pass === 'string' ? raw.pass : null, stamps: raw.stamps || {}, pending: raw.pending || [], lastSync: raw.lastSync || null };
     }
@@ -59,19 +59,31 @@ export function mergeDays(local, remote) {
   return { videos: order.map((id) => byId.get(id)) };
 }
 
-export function createMemorySync(store) {
+export function createMemorySync(store, env = {}) {
+  const fetchImpl = env.fetch || globalThis.fetch;
+  const storage = env.storage !== undefined ? env.storage : globalThis.localStorage;
+  const loc = env.location || globalThis.location;
+  const doc = env.document !== undefined ? env.document : globalThis.document;
+  const win = env.window !== undefined ? env.window : globalThis.window;
+  const now = env.now || (() => Date.now());
+  const pushDelay = env.pushDelay ?? PUSH_DELAY;
+  const pullEvery = env.pullEvery ?? PULL_EVERY;
+
   const ledger = () => store.getState().data;
-  const saved = loadSaved();
+  const saved = loadSaved(storage);
   const pending = new Set(saved.pending);
+  const remoteDates = new Set();
+  let hasPulled = false;
   const listeners = [];
   let status = { state: 'checking', lastSync: saved.lastSync, count: 0, message: '' };
   let pushTimer = null;
+  let pollTimer = null;
   let busy = null;
   let lastPull = 0;
 
   const persist = () => {
     try {
-      localStorage.setItem(KEY, JSON.stringify({ pass: saved.pass, stamps: saved.stamps, pending: [...pending], lastSync: saved.lastSync }));
+      storage?.setItem(KEY, JSON.stringify({ pass: saved.pass, stamps: saved.stamps, pending: [...pending], lastSync: saved.lastSync }));
     } catch {
       /* keep working in memory */
     }
@@ -80,9 +92,22 @@ export function createMemorySync(store) {
     status = { ...status, ...patch };
     listeners.forEach((fn) => fn(status));
   };
+  const knownDateCount = () => {
+    if (hasPulled) {
+      const dates = new Set(remoteDates);
+      const days = ledger().days;
+      for (const date of pending) {
+        const day = days[date];
+        if (day && !day.example) dates.add(date);
+        else dates.delete(date);
+      }
+      return dates.size;
+    }
+    return Object.values(ledger().days).filter((d) => d && !d.example).length;
+  };
 
   async function call(method, op, { body, date, pass = saved.pass } = {}) {
-    const url = new URL(apiUrl());
+    const url = new URL(apiUrl(loc));
     url.searchParams.set('op', op);
     if (date) url.searchParams.set('date', date);
     const headers = { accept: 'application/json' };
@@ -90,7 +115,7 @@ export function createMemorySync(store) {
     if (body !== undefined) headers['content-type'] = 'application/json';
     let res;
     try {
-      res = await fetch(url, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), cache: 'no-store' });
+      res = await fetchImpl(url, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), cache: 'no-store' });
     } catch {
       throw Object.assign(new Error('offline'), { offline: true });
     }
@@ -115,6 +140,11 @@ export function createMemorySync(store) {
 
   async function pull() {
     const { days: remote } = await call('GET', 'days');
+    remoteDates.clear();
+    for (const [date, rec] of Object.entries(remote)) {
+      if (rec?.day) remoteDates.add(date);
+    }
+    hasPulled = true;
     const st = ledger();
     const apply = {};
     for (const [date, rec] of Object.entries(remote)) {
@@ -129,7 +159,7 @@ export function createMemorySync(store) {
         // Real local data that was never synced: merge rather than overwrite.
         const merged = mergeDays(local, rec.day);
         apply[date] = { day: merged, sel: st.sel[date] || rec.sel };
-        saved.stamps[date] = Math.max(Date.now(), rec.updatedAt + 1);
+        saved.stamps[date] = Math.max(now(), rec.updatedAt + 1);
         pending.add(date);
       } else if (rec.updatedAt > stamp) {
         apply[date] = { day: rec.day, sel: rec.sel };
@@ -142,32 +172,44 @@ export function createMemorySync(store) {
     // Real dates the memory doesn't have yet (first sync, or the old address).
     for (const [date, day] of Object.entries(st.days)) {
       if (day.example || remote[date]) continue;
-      saved.stamps[date] ||= Date.now();
+      saved.stamps[date] ||= now();
       pending.add(date);
     }
     if (Object.keys(apply).length) store.applyRemote(apply);
-    lastPull = Date.now();
+    lastPull = now();
     persist();
-    return Object.values(remote).filter((r) => r.day).length;
+    return remoteDates.size;
   }
 
   async function push() {
-    const st = ledger();
     for (const date of [...pending]) {
+      const st = ledger();
       const day = st.days[date] || null;
       if (day?.example) {
         pending.delete(date);
         continue;
       }
+      const sentStamp = saved.stamps[date] || now();
+      const sentDay = day && { videos: day.videos };
       const res = await call('PUT', 'day', {
         date,
-        body: { day: day && { videos: day.videos }, sel: st.sel[date] || null, updatedAt: saved.stamps[date] || Date.now() },
+        body: { day: sentDay, sel: st.sel[date] || null, updatedAt: sentStamp },
       });
-      pending.delete(date);
-      if (!res.accepted) {
-        // Another device saved this date more recently: show theirs.
-        saved.stamps[date] = res.record.updatedAt;
-        store.applyRemote({ [date]: { day: res.record.day, sel: res.record.sel } });
+      // Keep the date queued if another local edit landed while this PUT was in flight.
+      const editedDuringPush = (saved.stamps[date] || 0) > sentStamp;
+      if (res.accepted) {
+        if (sentDay) remoteDates.add(date);
+        else remoteDates.delete(date);
+        if (!editedDuringPush) pending.delete(date);
+      } else {
+        if (res.record.day) remoteDates.add(date);
+        else remoteDates.delete(date);
+        // Another device saved this date more recently: apply theirs unless a newer local edit superseded it.
+        if (!editedDuringPush || (res.record.updatedAt || 0) >= (saved.stamps[date] || 0)) {
+          saved.stamps[date] = res.record.updatedAt;
+          pending.delete(date);
+          store.applyRemote({ [date]: { day: res.record.day, sel: res.record.sel } });
+        }
       }
       persist();
     }
@@ -179,17 +221,19 @@ export function createMemorySync(store) {
     if (busy) return busy;
     busy = (async () => {
       setStatus({ state: 'syncing', message: '' });
+      let ok = false;
       try {
-        let count = status.count;
-        if (pullFirst) count = await pull();
+        if (pullFirst) await pull();
         await push();
-        saved.lastSync = Date.now();
+        saved.lastSync = now();
         persist();
-        setStatus({ state: pending.size ? 'syncing' : 'synced', lastSync: saved.lastSync, count: Math.max(count, Object.values(ledger().days).filter((d) => d && !d.example).length), message: '' });
+        setStatus({ state: pending.size ? 'syncing' : 'synced', lastSync: saved.lastSync, count: knownDateCount(), message: '' });
+        ok = true;
       } catch (e) {
         fail(e);
       } finally {
         busy = null;
+        if (ok && pending.size && saved.pass) schedulePush();
       }
     })();
     return busy;
@@ -197,19 +241,21 @@ export function createMemorySync(store) {
 
   function schedulePush() {
     clearTimeout(pushTimer);
-    pushTimer = setTimeout(() => syncNow({ pullFirst: false }), PUSH_DELAY);
+    pushTimer = setTimeout(() => syncNow({ pullFirst: false }), pushDelay);
   }
 
   // ---- edits from the store -----------------------------------------------------------
 
-  store.on('change', (snapshot) => {
+  const unsubscribeStore = store.on('change', (snapshot) => {
     const action = snapshot.lastAction || {};
     if (!DATA_ACTIONS.has(action.type)) return;
     const date = action.date;
     if (!date) return;
+    // Example days are never stamped or uploaded.
+    if (ledger().days[date]?.example) return;
     // Clearing the examples removes nothing the memory ever had.
     if (action.type === 'clearExample' && !saved.stamps[date]) return;
-    saved.stamps[date] = Date.now();
+    saved.stamps[date] = Math.max(now(), (saved.stamps[date] || 0) + 1);
     pending.add(date);
     persist();
     if (saved.pass) {
@@ -258,18 +304,35 @@ export function createMemorySync(store) {
 
   // Pick up other devices' changes when you come back to this one.
   const maybePull = () => {
-    if (saved.pass && document.visibilityState === 'visible' && Date.now() - lastPull > 15_000) syncNow();
+    if (saved.pass && (!doc || doc.visibilityState === 'visible') && now() - lastPull > 15_000) syncNow();
   };
-  document.addEventListener('visibilitychange', maybePull);
-  window.addEventListener('focus', maybePull);
-  window.addEventListener('online', () => saved.pass && syncNow());
-  setInterval(() => saved.pass && document.visibilityState === 'visible' && syncNow(), PULL_EVERY);
+  const onOnline = () => saved.pass && syncNow();
+  if (doc) doc.addEventListener('visibilitychange', maybePull);
+  if (win) {
+    win.addEventListener('focus', maybePull);
+    win.addEventListener('online', onOnline);
+  }
+  if (pullEvery > 0) {
+    pollTimer = setInterval(() => saved.pass && (!doc || doc.visibilityState === 'visible') && syncNow(), pullEvery);
+  }
+
+  function dispose() {
+    clearTimeout(pushTimer);
+    clearInterval(pollTimer);
+    unsubscribeStore();
+    if (doc) doc.removeEventListener('visibilitychange', maybePull);
+    if (win) {
+      win.removeEventListener('focus', maybePull);
+      win.removeEventListener('online', onOnline);
+    }
+  }
 
   return {
     start: probe,
     connect,
     forget,
     syncNow,
+    dispose,
     get status() {
       return status;
     },
