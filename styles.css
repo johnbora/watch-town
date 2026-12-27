@@ -1358,6 +1358,11 @@ html[data-view-mode="lofi"] .speech-bubble {
   margin: 0;
 }
 
+.hms-input::placeholder {
+  color: var(--muted);
+  opacity: 0.5;
+}
+
 .runtime-preview {
   margin: 7px 0 11px;
   font-size: 13.5px;

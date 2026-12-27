@@ -148,7 +148,10 @@ export function createPanel({ store, settings, callbacks = {} }) {
   let prevCardProgress = new Map();
   let prevDayAllDone = false;
   let prevDateKey = null;
-  let deductDraft = { h: 0, m: 15, s: 0, note: '' };
+  let deductDraft = { h: '', m: '', s: '', note: '' };
+  const resetDeductDraft = () => {
+    deductDraft = { h: '', m: '', s: '', note: '' };
+  };
 
   const CAL_MONTHS = [
     'January', 'February', 'March', 'April', 'May', 'June',
@@ -476,29 +479,29 @@ export function createPanel({ store, settings, callbacks = {} }) {
       const isEdit = formMode.type === 'edit';
       const editTarget = isEdit ? day.videos.find((v) => v.id === formMode.videoId) : null;
       const initTitle = editTarget ? editTarget.title : '';
-      const initHms = editTarget ? hmsFromSec(editTarget.total) : { h: 1, m: 0, s: 0 };
-      const initTotal = secFromHms(initHms.h, initHms.m, initHms.s);
+      const initHms = editTarget ? hmsFromSec(editTarget.total) : { h: '', m: '', s: '' };
+      const initTotal = editTarget ? secFromHms(initHms.h, initHms.m, initHms.s) : 0;
       formHtml = `
-        <form id="video-meta-form" class="inline-form-card" novalidate>
+        <form id="video-meta-form" class="inline-form-card" autocomplete="off" novalidate>
           <p class="inline-form-title">${isEdit ? 'Edit video' : 'Add a video to the bill'}</p>
           <div class="field-group">
             <label class="field-label" for="vf-title">Title</label>
-            <input id="vf-title" class="text-input" type="text"
+            <input id="vf-title" class="text-input" type="text" autocomplete="off"
               placeholder="e.g. Lecture 4 — Shaders & Atmosphere"
               value="${escapeHtml(initTitle)}" required />
           </div>
           <div class="hms-row">
             <div class="hms-field">
               <label for="vf-h">Hours</label>
-              <input id="vf-h" class="hms-input" type="number" min="0" max="99" value="${initHms.h}" />
+              <input id="vf-h" class="hms-input" type="number" inputmode="numeric" autocomplete="off" min="0" max="99" placeholder="0" value="${initHms.h}" />
             </div>
             <div class="hms-field">
               <label for="vf-m">Minutes</label>
-              <input id="vf-m" class="hms-input" type="number" min="0" max="59" value="${initHms.m}" />
+              <input id="vf-m" class="hms-input" type="number" inputmode="numeric" autocomplete="off" min="0" max="59" placeholder="0" value="${initHms.m}" />
             </div>
             <div class="hms-field">
               <label for="vf-s">Seconds</label>
-              <input id="vf-s" class="hms-input" type="number" min="0" max="59" value="${initHms.s}" />
+              <input id="vf-s" class="hms-input" type="number" inputmode="numeric" autocomplete="off" min="0" max="59" placeholder="0" value="${initHms.s}" />
             </div>
           </div>
           <p id="vf-runtime-preview" class="runtime-preview">
@@ -564,25 +567,25 @@ export function createPanel({ store, settings, callbacks = {} }) {
 
         <div class="section-label"><span>Deduct a watched section</span></div>
 
-        <form id="deduct-form" class="deduct-form" novalidate>
+        <form id="deduct-form" class="deduct-form" autocomplete="off" novalidate>
           <div class="hms-row">
             <div class="hms-field">
               <label for="df-h">Hours</label>
-              <input id="df-h" class="hms-input" type="number" min="0" max="99" value="${deductDraft.h}" ${sel.done ? 'disabled' : ''} />
+              <input id="df-h" class="hms-input" type="number" inputmode="numeric" autocomplete="off" min="0" max="99" placeholder="0" value="${deductDraft.h}" ${sel.done ? 'disabled' : ''} />
             </div>
             <div class="hms-field">
               <label for="df-m">Minutes</label>
-              <input id="df-m" class="hms-input" type="number" min="0" max="59" value="${deductDraft.m}" ${sel.done ? 'disabled' : ''} />
+              <input id="df-m" class="hms-input" type="number" inputmode="numeric" autocomplete="off" min="0" max="59" placeholder="0" value="${deductDraft.m}" ${sel.done ? 'disabled' : ''} />
             </div>
             <div class="hms-field">
               <label for="df-s">Seconds</label>
-              <input id="df-s" class="hms-input" type="number" min="0" max="59" value="${deductDraft.s}" ${sel.done ? 'disabled' : ''} />
+              <input id="df-s" class="hms-input" type="number" inputmode="numeric" autocomplete="off" min="0" max="59" placeholder="0" value="${deductDraft.s}" ${sel.done ? 'disabled' : ''} />
             </div>
           </div>
 
           <div class="deduct-submit-row">
             <label class="sr-only" for="df-note">Section note</label>
-            <input id="df-note" class="text-input" type="text" placeholder="Section note (optional)"
+            <input id="df-note" class="text-input" type="text" autocomplete="off" placeholder="Section note (optional)"
               value="${escapeHtml(deductDraft.note)}" ${sel.done ? 'disabled' : ''} />
             <button type="submit" class="primary-btn" ${sel.done ? 'disabled' : ''}>Deduct</button>
           </div>
@@ -784,12 +787,14 @@ export function createPanel({ store, settings, callbacks = {} }) {
       formMode = null;
       confirmRemoveId = null;
       calendarOpen = false;
+      resetDeductDraft();
       store.goToDate(shiftDateKey(state.currentDate, -1));
     });
     document.getElementById('btn-next-date')?.addEventListener('click', () => {
       formMode = null;
       confirmRemoveId = null;
       calendarOpen = false;
+      resetDeductDraft();
       store.goToDate(shiftDateKey(state.currentDate, 1));
     });
     document.getElementById('btn-date-picker')?.addEventListener('click', () => toggleCalendar());
@@ -801,6 +806,7 @@ export function createPanel({ store, settings, callbacks = {} }) {
       formMode = null;
       confirmRemoveId = null;
       calendarOpen = false;
+      resetDeductDraft();
       store.goToDate(todayKey());
     });
     document.getElementById('cal-close-btn')?.addEventListener('click', () => toggleCalendar(false));
@@ -810,6 +816,7 @@ export function createPanel({ store, settings, callbacks = {} }) {
         formMode = null;
         confirmRemoveId = null;
         calendarOpen = false;
+        resetDeductDraft();
         store.goToDate(picked);
       });
     });
@@ -818,18 +825,21 @@ export function createPanel({ store, settings, callbacks = {} }) {
       chip.addEventListener('click', () => {
         formMode = null;
         confirmRemoveId = null;
+        resetDeductDraft();
         store.goToDate(chip.dataset.dateChip);
       });
     });
     ledgerContainer.querySelectorAll('.video-card').forEach((card) => {
       card.addEventListener('click', () => {
         confirmRemoveId = null;
+        resetDeductDraft();
         store.selectVideo(card.dataset.videoId);
       });
     });
 
     document.getElementById('btn-add-video')?.addEventListener('click', () => {
       formMode = { type: 'add' };
+      resetDeductDraft();
       renderLedger(store.getState());
       document.getElementById('vf-title')?.focus();
     });
@@ -864,6 +874,7 @@ export function createPanel({ store, settings, callbacks = {} }) {
         }
         const mode = formMode;
         formMode = null;
+        resetDeductDraft();
         if (mode?.type === 'edit') store.editVideo(mode.videoId, { title, total });
         else store.addVideo(title, total);
       });
@@ -875,11 +886,12 @@ export function createPanel({ store, settings, callbacks = {} }) {
       const dm = document.getElementById('df-m');
       const ds = document.getElementById('df-s');
       const dNote = document.getElementById('df-note');
+      const cleanDraftNum = (val) => (val === '' ? '' : Math.max(0, parseInt(val, 10) || 0));
       const syncDraft = () => {
         deductDraft = {
-          h: Math.max(0, parseInt(dh.value, 10) || 0),
-          m: Math.max(0, parseInt(dm.value, 10) || 0),
-          s: Math.max(0, parseInt(ds.value, 10) || 0),
+          h: cleanDraftNum(dh.value),
+          m: cleanDraftNum(dm.value),
+          s: cleanDraftNum(ds.value),
           note: dNote.value,
         };
       };
@@ -893,7 +905,7 @@ export function createPanel({ store, settings, callbacks = {} }) {
         const sec = secFromHms(dh.value, dm.value, ds.value);
         if (sec <= 0) return;
         const note = dNote.value.trim();
-        deductDraft.note = '';
+        resetDeductDraft();
         store.deduct(sec, note);
       });
 
