@@ -1348,6 +1348,14 @@ html[data-view-mode="lofi"] .speech-bubble {
   text-align: center;
   font-style: italic;
   font-size: 16px;
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+.hms-input::-webkit-outer-spin-button,
+.hms-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
 }
 
 .runtime-preview {
