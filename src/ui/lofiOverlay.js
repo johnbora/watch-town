@@ -72,15 +72,15 @@ function lofiAssetSrcset(id) {
   return `./lofi/${id}.webp 1920w, ./lofi/4k/${id}.webp 3840w`;
 }
 
-function preloadLofiRooms() {
-  const hiRes = prefer4kAssets();
-  for (const id of THEME_IDS) {
-    if (PRELOADED.has(id)) continue;
-    const img = new Image();
-    img.decoding = 'async';
-    img.src = lofiAssetUrl(id, hiRes);
-    PRELOADED.set(id, img);
-  }
+/** Fetch one room's picture ahead of its click, in the size the page will show. */
+function preloadLofiRoom(id) {
+  if (PRELOADED.has(id) || !THEME_IDS.includes(id)) return;
+  const img = new Image();
+  img.decoding = 'async';
+  img.sizes = '100vw';
+  img.srcset = lofiAssetSrcset(id);
+  img.src = lofiAssetUrl(id);
+  PRELOADED.set(id, img);
 }
 
 export function createLofiOverlay() {
@@ -334,11 +334,13 @@ export function createLofiOverlay() {
     else ensureLoop();
   });
 
-  // Gently preload all 7 illustrated rooms after initial paint
-  if (typeof window.requestIdleCallback === 'function') {
-    window.requestIdleCallback(preloadLofiRooms, { timeout: 1400 });
-  } else {
-    setTimeout(preloadLofiRooms, 700);
+  // A room's picture is fetched when its button is pointed at, touched or
+  // focused, so the switch still feels instant and unseen rooms cost nothing.
+  for (const btn of document.querySelectorAll('[data-theme-pick]')) {
+    const fetchRoom = () => preloadLofiRoom(btn.dataset.themePick);
+    btn.addEventListener('pointerenter', fetchRoom, { passive: true });
+    btn.addEventListener('pointerdown', fetchRoom, { passive: true });
+    btn.addEventListener('focus', fetchRoom);
   }
 
   function setState({ visible: nextVisible, themeId, progress, empty }) {
