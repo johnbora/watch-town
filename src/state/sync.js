@@ -151,6 +151,8 @@ export function createMemorySync(store, env = {}) {
       const local = st.days[date];
       const stamp = saved.stamps[date] || 0;
       if (!local || local.example) {
+        // Deleted here since the memory's copy was saved: keep it deleted, and let the push say so.
+        if (pending.has(date) && stamp > rec.updatedAt) continue;
         // Nothing real here (or just the examples): take the memory's copy.
         if (rec.day || local?.example) apply[date] = { day: rec.day, sel: rec.sel };
         saved.stamps[date] = rec.updatedAt;
@@ -184,16 +186,20 @@ export function createMemorySync(store, env = {}) {
   async function push() {
     for (const date of [...pending]) {
       const st = ledger();
-      const day = st.days[date] || null;
+      let day = st.days[date] || null;
       if (day?.example) {
-        pending.delete(date);
-        continue;
+        if (!saved.stamps[date]) {
+          pending.delete(date);
+          continue;
+        }
+        // A real day was deleted here, and a reload has since put the examples on it.
+        day = null;
       }
       const sentStamp = saved.stamps[date] || now();
       const sentDay = day && { videos: day.videos };
       const res = await call('PUT', 'day', {
         date,
-        body: { day: sentDay, sel: st.sel[date] || null, updatedAt: sentStamp },
+        body: { day: sentDay, sel: (day && st.sel[date]) || null, updatedAt: sentStamp },
       });
       // Keep the date queued if another local edit landed while this PUT was in flight.
       const editedDuringPush = (saved.stamps[date] || 0) > sentStamp;
@@ -253,8 +259,8 @@ export function createMemorySync(store, env = {}) {
     if (!date) return;
     // Example days are never stamped or uploaded.
     if (ledger().days[date]?.example) return;
-    // Clearing the examples removes nothing the memory ever had.
-    if (action.type === 'clearExample' && !saved.stamps[date]) return;
+    // Clearing the examples removes nothing the memory ever had, even on a date that was synced before.
+    if (action.type === 'clearExample') return;
     saved.stamps[date] = Math.max(now(), (saved.stamps[date] || 0) + 1);
     pending.add(date);
     persist();
