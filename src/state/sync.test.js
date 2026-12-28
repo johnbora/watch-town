@@ -44,8 +44,8 @@ function makeHarness({ clockStart = 1_800_000_000_000, onFetch } = {}) {
     now: () => nowMs,
   });
 
-  function makeDevice() {
-    const ls = fakeStorage();
+  /** Pass an earlier device's storage to act out a reload of its page. */
+  function makeDevice(ls = fakeStorage()) {
     // store.js reads window.localStorage; provide a clean isolated store per device.
     globalThis.window = { localStorage: ls };
     const store = createStore();
@@ -220,6 +220,118 @@ test('status.count decrements accurately when a date is emptied', async () => {
     assert.equal(dev.sync.status.count, 1);
   } finally {
     dev.sync.dispose();
+  }
+});
+
+// A date with one saved video, and a network that can be switched off.
+async function savedDay(date) {
+  const net = { up: true };
+  const h = makeHarness({
+    onFetch: async (req, next) => {
+      if (!net.up) throw new TypeError('offline');
+      return next();
+    },
+  });
+  const devA = h.makeDevice();
+  devA.store.clearExample();
+  devA.store.goToDate(date);
+  const id = devA.store.addVideo('Only one', 600);
+  assert.equal((await devA.sync.connect(PASS, { create: true })).ok, true);
+  return { h, net, devA, id };
+}
+
+test('deleting the only video on a date sticks when a pull runs before the push', async () => {
+  const date = '2026-12-20';
+  const { h, net, devA, id } = await savedDay(date);
+  const devB = h.makeDevice();
+  try {
+    net.up = false;
+    h.advance(5000);
+    devA.store.removeVideo(id);
+    await devA.sync.syncNow();
+    net.up = true;
+    await devA.sync.syncNow();
+    assert.equal(devA.store.getState().data.days[date], undefined);
+
+    await devB.sync.connect(PASS);
+    assert.equal(devB.store.getState().data.days[date], undefined, 'other devices see the deletion too');
+  } finally {
+    devA.sync.dispose();
+    devB.sync.dispose();
+  }
+});
+
+test('an offline deletion sticks when a reload has put the examples on that date', async () => {
+  const today = makeHarness().makeDevice().store.getState().currentDate;
+  const { h, net, devA, id } = await savedDay(today);
+  net.up = false;
+  h.advance(5000);
+  devA.store.removeVideo(id);
+  await devA.sync.syncNow();
+  devA.sync.dispose();
+
+  const reloaded = h.makeDevice(devA.ls);
+  const devB = h.makeDevice();
+  try {
+    assert.equal(reloaded.store.getState().data.days[today].example, true);
+    net.up = true;
+    await reloaded.sync.syncNow();
+    await devB.sync.connect(PASS);
+    const kept = devB.store.getState().data.days[today];
+    assert.ok(!kept || kept.example, 'the deleted video is not in the memory any more');
+  } finally {
+    reloaded.sync.dispose();
+    devB.sync.dispose();
+  }
+});
+
+test('a newer edit on another device wins over an older offline deletion', async () => {
+  const date = '2026-12-20';
+  const { h, net, devA, id } = await savedDay(date);
+  const devB = h.makeDevice();
+  try {
+    await devB.sync.connect(PASS);
+    net.up = false;
+    h.advance(5000);
+    devA.store.removeVideo(id);
+    net.up = true;
+    h.advance(5000);
+    devB.store.goToDate(date);
+    devB.store.addVideo('Added later', 300);
+    await devB.sync.syncNow({ pullFirst: false });
+    await devA.sync.syncNow();
+    assert.equal(devA.store.getState().data.days[date].videos.length, 2);
+  } finally {
+    devA.sync.dispose();
+    devB.sync.dispose();
+  }
+});
+
+test('clearing the examples never deletes what another device saved that day', async () => {
+  const today = makeHarness().makeDevice().store.getState().currentDate;
+  const { h, devA, id } = await savedDay(today);
+  h.advance(5000);
+  devA.store.removeVideo(id);
+  await devA.sync.syncNow({ pullFirst: false });
+  devA.sync.dispose();
+
+  const reloaded = h.makeDevice(devA.ls); // the examples are back, on a date that was synced before
+  const devB = h.makeDevice();
+  try {
+    await devB.sync.connect(PASS);
+    h.advance(5000);
+    devB.store.goToDate(today);
+    devB.store.clearExample();
+    devB.store.addVideo('Real work', 900);
+    await devB.sync.syncNow({ pullFirst: false });
+    h.advance(5000);
+    reloaded.store.clearExample();
+    await reloaded.sync.syncNow();
+    await devB.sync.syncNow();
+    for (const d of [reloaded, devB]) assert.equal(d.store.getState().data.days[today]?.videos[0].title, 'Real work');
+  } finally {
+    reloaded.sync.dispose();
+    devB.sync.dispose();
   }
 });
 
